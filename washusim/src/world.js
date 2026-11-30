@@ -1,0 +1,420 @@
+import * as T from "../vendor/three.module.min.js";
+import { getCampus } from "./data.js";
+import { ground, clamp } from "./geometry.js";
+import { buildCampus, loadMaterials } from "./campus.js";
+import { landscapeMaterial } from "./groundscape.js";
+import { atmosphere } from "./atmosphere.js";
+import { createStudent, loadStudentModels } from "./student.js";
+import { garageSites, garageEntrances, buildGarage } from "./garage.js";
+import { chaseView, overheadHeight } from "./chase-camera.js";
+import { approachSpeed, crouchDrop, followAngle, jumpMotion, standingHeight, travelPace } from "./motion.js";
+import { frameScale } from "./frame-scale.js";
+export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
+  const scene = new T.Scene();
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    powerPreference: "high-performance",
+  });
+  const cap=Math.min(devicePixelRatio,matchMedia("(pointer: coarse)").matches?1.45:1.75);
+  const resolution=frameScale(cap);
+  renderer.setPixelRatio(cap);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  let materials, data, studentModels;
+  try {
+    [materials, data, studentModels] = await Promise.all([
+      loadMaterials(renderer),
+      getCampus(),
+      loadStudentModels(),
+    ]);
+  } catch (e) {
+    renderer.dispose();
+    throw e;
+  }
+  view.replaceChildren(renderer.domElement);
+  const camera = new T.PerspectiveCamera(69, 1, 0.12, 1800);
+  camera.rotation.order = "YXZ";
+  const { m, tx } = materials;
+  tx.sky.mapping = T.EquirectangularReflectionMapping;
+  scene.environment = tx.sky;
+  materials.surface = await landscapeMaterial(m, tx, data, materials.snow);
+  const campus = buildCampus(scene, data, m, tx,renderer.extensions.has("WEBGL_multi_draw")),
+    sky = atmosphere(scene, tx.sky, campus.lights);
+  campus.overhead = overheadHeight(data);
+  const sites=garageSites(data), decks=new Map();
+  const liftWall=garageEntrances(scene,sites,m);
+  let deck=null, sunAltitude=0;
+  const walking={
+    blocked:(x,z)=>deck?deck.blocked(x,z):campus.blocked(x,z)||liftWall(x,z),
+    overhead:(x,z)=>(deck??campus).overhead(x,z),
+    walkHeight:(x,z)=>(deck??campus).walkHeight(x,z),
+  };
+  function enterLayer(id){
+    deck=id==null?null:sites[id];
+    if(deck&&!decks.has(id))decks.set(id,buildGarage(deck,m));
+    student.placeIn(deck?decks.get(id).scene:scene,Boolean(deck));
+  }
+  function nearbyAccess(){
+    let nearest=null,limit=deck?5.6:4.8;
+    for(const site of deck?[deck]:sites)for(const a of site.access){
+      const p=deck?a.landing:a.surface,d=Math.hypot(player.x-p[0],player.z-p[1]);
+      if(d<=limit){limit=d;nearest={site,a};}
+    }
+    return nearest;
+  }
+  function reportPosition(){
+    const hit=nearbyAccess();
+    onPosition([player.x, player.z],facing,{deck:deck?.id??null,action:hit?(deck?'Return to campus':'Enter garage'):'',location:deck?.name});
+  }
+  function renderView(){
+    if(deck){const interior=decks.get(deck.id);interior.follow(player.x,player.z,sunAltitude);renderer.render(interior.scene,camera);return;}
+    campus.trees.update(camera.position);campus.updateTerrain(camera.position);campus.updateLamps(camera.position);
+    campus.updateFacades(camera.position);campus.updateFurniture(camera.position);
+    campus.flags.frame(elapsed);
+    sky.frame(camera,elapsed);renderer.render(scene,camera);
+  }
+  const player = new T.Vector3();
+  const student = createStudent(scene,studentModels,m);
+  let thirdPerson = true, boomDistance = null, facing = 0, orbitHold=0;
+  const jump=jumpMotion();
+  let advanceSpeed = 0, cameraFloor;
+  let crouchWanted = false, crouch = 0;
+  let yaw = 0,
+    pitch = 0,
+    active = false,
+    paused = false,
+    preview = null,
+    previewAge = 0,
+    bike = false,
+    frame = 0,
+    last = 0,
+    elapsed = 0,
+    lastPosition = -1,
+    distance = 0;
+  const keys = new Set(),
+    joy = { x: 0, y: 0 };
+  const canvas = renderer.domElement;
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    active = false;
+    cancelAnimationFrame(frame);
+    onLoss();
+  });
+  function resize() {
+    const w = view.clientWidth,
+      h = view.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(view);
+  function look(dx, dy) {
+    yaw -= dx * 0.003;
+    if(!thirdPerson)facing=yaw;
+    pitch = clamp(pitch - dy * 0.0027, -1.34, 1.34);
+    orbitHold=1.25;
+  }
+  let drag = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!active || paused || preview || e.button !== 0) return;
+    view.focus({ preventScroll: true });
+    if (document.pointerLockElement === canvas) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (
+      !drag ||
+      e.pointerId !== drag.id ||
+      paused ||
+      document.pointerLockElement === canvas
+    )
+      return;
+    look(e.clientX - drag.x, e.clientY - drag.y);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  });
+  const endDrag = () => (drag = null);
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("lostpointercapture", endDrag);
+  canvas.addEventListener("dblclick", () => {
+    if (
+      active &&
+      !preview &&
+      !paused &&
+      canvas.requestPointerLock &&
+      !matchMedia("(pointer: coarse)").matches
+    ) {
+      try {
+        canvas.requestPointerLock()?.catch(() => {});
+      } catch {
+        /* Drag remains available. */
+      }
+    }
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (active && !paused && document.pointerLockElement === canvas)
+      look(e.movementX, e.movementY);
+  });
+  const moveKeys = [
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ShiftLeft",
+    "ShiftRight",
+    "KeyC",
+    "Space",
+  ];
+  window.addEventListener("keydown", (e) => {
+    if (
+      !active ||
+      preview ||
+      paused ||
+      e.altKey ||
+      e.metaKey ||
+      e.ctrlKey ||
+      !moveKeys.includes(e.code) ||
+      e.target.closest("input,dialog,button")
+    )
+      return;
+    if (e.code === "Space") {
+      if (!e.repeat) launchJump();
+    } else if (e.code === "KeyC") {
+      if (!e.repeat && !bike && jump.phase === "ground") crouchWanted = !crouchWanted;
+    } else keys.add(e.code);
+    e.preventDefault();
+  });
+  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("blur", resetInput);
+  document.addEventListener("visibilitychange", () => {
+    resetInput();
+    resolution.reset();
+    last = 0;
+  });
+  function resetInput() {
+    keys.clear();
+    joy.x = joy.y = 0;
+    advanceSpeed = 0;
+    drag = null;
+  }
+  const down = (...names) => names.some((n) => keys.has(n));
+  function launchJump() {
+    if (!active || paused || preview) return;
+    if (crouch && player.y + standingHeight > walking.overhead(player.x,player.z)) return;
+    crouchWanted = false;
+    jump.launch(bike);
+  }
+  function follow(dt, speed, turning = 0) {
+    const p = player;
+    // Ease over stair risers while the collision capsule stays on its actual tread.
+    cameraFloor = !dt || cameraFloor === undefined || !jump.grounded ? p.y :
+      p.y + clamp(cameraFloor-p.y,-.16,.16)*Math.exp(-17*dt);
+    student.position(p.x,cameraFloor,p.z,facing,bike,walking.walkHeight,dt);
+    student.pose(dt,speed,bike,turning,jump,walking.walkHeight,crouch);
+    const eyeDrop = crouchDrop * crouch;
+    if (thirdPerson) {
+      const c = chaseView(student.root.position,yaw,pitch,bike,boomDistance,dt,walking,eyeDrop);
+      boomDistance = c.distance;
+      camera.position.set(c.x,c.y,c.z);
+      camera.lookAt(c.aimX,c.aimY,c.aimZ);
+      student.root.visible = c.showStudent;
+    } else {
+      student.root.visible = false;
+      const bob = bike ? 0 : Math.sin(distance*2.9)*.033*Math.min(1,Math.abs(speed)/2.8);
+      camera.position.set(p.x,cameraFloor+(bike ? 1.85 : 1.68-eyeDrop)+bob,p.z);
+      camera.rotation.set(pitch,yaw,0,"YXZ");
+    }
+    student.shadow(walking.walkHeight(p.x,p.z),student.root.visible,bike,!Number.isFinite(walking.overhead(p.x,p.z)));
+  }
+  let turnRate=0;
+  function advance(dt) {
+    const forward = clamp(
+      (down("KeyW", "ArrowUp") ? 1 : 0) -
+      (down("KeyS", "ArrowDown") ? 1 : 0) -
+      joy.y,-1,1);
+    const side = (down("KeyD") ? 1 : 0) - (down("KeyA") ? 1 : 0) + joy.x;
+    const arrowTurn = Number(down("ArrowLeft"))-Number(down("ArrowRight"));
+    const turn=clamp(arrowTurn-side,-1,1);
+    turnRate = turn * (bike ? 1.85 : 2.20);
+    facing += turnRate*dt;
+    orbitHold=Math.max(0,orbitHold-dt);
+    if (!drag && (!thirdPerson || Math.abs(turn)>.04 || orbitHold===0)) {
+      yaw=followAngle(yaw,facing,4.4,dt);
+      if(thirdPerson)pitch += (.025-pitch)*-Math.expm1(-2.1*dt);
+    }
+    const p = player;
+    if (crouchWanted || crouch > 0) {
+      const needed = clamp((p.y + standingHeight - walking.overhead(p.x,p.z)) / crouchDrop, 0, 1);
+      const target = crouchWanted ? 1 : needed;
+      crouch += clamp(target-crouch, -4.5*dt, 5.5*dt);
+    }
+    const fast = forward > 0 && down("ShiftLeft","ShiftRight");
+    const pace = travelPace(bike, fast, crouch);
+    const controlTime = dt * (jump.grounded ? 1 : .39);
+    advanceSpeed = approachSpeed(advanceSpeed, pace*forward*(forward < 0 ? .70 : 1), controlTime, bike);
+    const dx = -Math.sin(facing)*advanceSpeed*dt, dz = -Math.cos(facing)*advanceSpeed*dt;
+    const x0 = p.x,
+      z0 = p.z;
+    const clearance = bike ? 1.70 : standingHeight - crouchDrop*crouch;
+    const canMove=(x,z)=>{
+      if (walking.blocked(x,z)) return false;
+      const ceiling = walking.overhead(x,z);
+      if (!Number.isFinite(ceiling)) return true;
+      const floor = walking.walkHeight(x,z);
+      return (jump.grounded ? floor : Math.max(p.y,floor)) + clearance <= ceiling + .001;
+    };
+    if (dx && canMove(p.x + dx, p.z)) p.x += dx;
+    if (dz && canMove(p.x, p.z + dz)) p.z += dz;
+    const traveled = Math.hypot(p.x-x0,p.z-z0);
+    distance += traveled;
+    const floor=walking.walkHeight(p.x,p.z);
+    const ceiling=jump.phase==="air" || jump.phase==="load" ? walking.overhead(p.x,p.z)-clearance : Infinity;
+    p.y=jump.step(p.y,floor,ceiling,dt);
+  }
+  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  function tick(t) {
+    if (!active) return;
+    if (!document.hidden && !paused) drawFrame(t);
+    frame = requestAnimationFrame(tick);
+  }
+  function drawFrame(t) {
+    const gap=last?t-last:0;
+    if(preview && last && gap<1000/24-1)return;
+    last=t;
+    const dt=Math.min(.12,Math.max(0,gap/1000));
+    elapsed+=dt;
+    if(preview){
+      previewAge+=dt;
+      const drift=reducedMotion.matches?0:Math.sin(previewAge*.035)*8;
+      const origin=preview.view||preview.pos;
+      const x=origin[0]+(preview.id==='olin'?drift:0),z=origin[1]+(preview.id==='olin'?0:drift*.56);
+      camera.position.set(x,ground(x,z)+(preview.altitude??2.2),z);
+      const [tx,tz]=preview.previewTarget||preview.target;
+      camera.lookAt(tx,ground(tx,tz)+(preview.aimHeight??6.8),tz);
+      renderView();return;
+    }
+    const ratio=resolution.sample(gap);
+    if(ratio)renderer.setPixelRatio(ratio);
+    const from=distance, steps=Math.max(1,Math.ceil(dt*60));
+    for(let i=0;i<steps;i++)advance(dt/steps);
+    follow(dt,(dt?(distance-from)/dt:0)*(advanceSpeed<0?-1:1),turnRate);
+    onView(player.x,player.z,yaw,facing,deck?.id??null);
+    renderView();
+    if(t-lastPosition>200){
+      reportPosition();
+      lastPosition = t;
+    }
+  }
+  function teleport(place) {
+    resetInput();
+    enterLayer(place.deck);
+    const [x, z] = place.pos;
+    player.set(x, walking.walkHeight(x, z), z);
+    yaw = Math.atan2(x - place.target[0], z - place.target[1]);
+    pitch = thirdPerson ? .025 : place.id === "lopata" ? 0 : .105;
+    facing = yaw;
+    boomDistance = null;
+    orbitHold = 0;
+    crouchWanted = false;
+    crouch = 0;
+    jump.reset();
+    distance = 0;
+    follow(0,0);
+    lastPosition = -1000;
+    reportPosition();
+    onView(x,z,yaw,facing,deck?.id??null);
+    last=0;resolution.reset();
+  }
+  function pause(v) {
+    paused = v;
+    resetInput();
+    if (v && document.pointerLockElement === canvas) document.exitPointerLock();
+    last = 0;
+    resolution.reset();
+  }
+  function beginFrames(renderNow) {
+    active = true;
+    paused = false;
+    last = 0;
+    cancelAnimationFrame(frame);
+    if (renderNow) drawFrame(performance.now());
+    frame = requestAnimationFrame(tick);
+  }
+  return {
+    teleport,
+    pause,
+    interact(){
+      if(!active||paused||preview)return;
+      const hit=nearbyAccess();if(!hit)return;
+      const {site,a}=hit;
+      teleport(deck?{pos:a.surface,target:a.exitTarget}:
+        {deck:site.id,pos:a.landing,target:site.center});
+    },
+    selectStudent: student.select,
+    setPerspective(value) {
+      thirdPerson = value !== "first";
+      boomDistance = null;
+      if (active && !preview) {
+        camera.fov = thirdPerson ? 57 : 69;
+        camera.updateProjectionMatrix();
+        follow(0,0);
+      }
+    },
+    preview(place, { renderNow = false } = {}) {
+      enterLayer(null);
+      preview = place;
+      student.root.visible = false;
+      student.shadow(0,false,bike);
+      previewAge = 0;
+      camera.fov = place.fov || 55;
+      camera.updateProjectionMatrix();
+      resetInput();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      resize();
+      beginFrames(renderNow);
+    },
+    joystick(x, y) {
+      joy.x = x;
+      joy.y = y;
+    },
+    jump: launchJump,
+    pace(v) {
+      const headroom = walking.overhead(player.x,player.z) - player.y;
+      if (v && headroom < 1.70) return bike;
+      bike = v;
+      crouchWanted = false;
+      crouch = bike ? 0 : clamp((standingHeight-headroom)/crouchDrop, 0, 1);
+      return bike;
+    },
+    setConditions(conditions) {
+      sunAltitude=conditions.solar.altitude;
+      campus.updateClock(conditions);
+      campus.flags.weather(conditions.report);
+      sky.update(conditions, materials, renderer, campus.trees);
+      student.setConditions(conditions.solar,conditions.report?.cloud??.13,m.campusStone.envMapIntensity);
+    },
+    start(place, { renderNow = false } = {}) {
+      preview = null;
+      camera.fov = thirdPerson ? 57 : 69;
+      camera.updateProjectionMatrix();
+      teleport(place);
+      resize();
+      beginFrames(renderNow);
+      view.focus({ preventScroll: true });
+    },
+    stop() {
+      active = false;
+      pause(true);
+      cancelAnimationFrame(frame);
+    },
+  };
+}

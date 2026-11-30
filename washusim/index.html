@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1b201e" />
+    <meta
+      name="description"
+      content="A walkable Washington University in St. Louis. Follow Danforth Campus paths and pass through Brookings Hall in the current St. Louis light and weather."
+    />
+    <title>WashU Simulator</title>
+    <link rel="icon" href="assets/gate.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="assets/locations/brookings.webp" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <div
+        id="viewport"
+        tabindex="0"
+        aria-label="3D campus. Use WASD or the arrow keys to move and turn, Shift to run or pedal faster, Space to jump, C to crouch or stand, and T to switch camera views."
+      ></div>
+      <img
+        id="still"
+        src="assets/locations/brookings.webp"
+        alt="Brookings Hall on the Danforth Campus of Washington University in St. Louis"
+      />
+      <div class="vignette" aria-hidden="true"></div>
+      <div id="conditions" aria-label="Local conditions in St. Louis">
+        <span
+          >St. Louis <span aria-hidden="true">·</span>
+          <time id="campus-time"></time></span
+        ><span id="campus-weather"></span>
+      </div>
+      <section id="title-screen" aria-labelledby="title">
+        <div class="title-menu">
+          <h1 id="title"><span>WashU</span> <span>Simulator</span></h1>
+          <div class="menu-buttons">
+            <button class="action main-action" id="play">Play</button>
+            <button class="action" data-dialog="student" aria-keyshortcuts="P">Choose student</button>
+          </div>
+          <div id="load-feedback" data-loading>
+            <span id="load-status" role="status">Loading campus…</span>
+            <span class="loading-track" aria-hidden="true"></span>
+          </div>
+          <div id="local-preview" hidden>
+            <p>Open the simulator on <a href="http://127.0.0.1:5173/">port 5173</a> or <a href="http://127.0.0.1:4173/">port 4173</a>.</p>
+            <p>To start the preview, run <code>python3 tools/serve.py</code> from the simulator folder, then open port 4173.</p>
+          </div>
+        </div>
+      </section>
+      <div id="home-foot">
+        <div class="location-switch">
+          <span class="small-label">Danforth Campus</span>
+          <div class="place-line">
+            <button id="prev-place" aria-label="Previous starting location">
+              ‹</button
+            ><button id="pick-place" title="Choose a starting location">
+              Brookings Hall</button
+            ><button id="next-place" aria-label="Next starting location">
+              ›
+            </button>
+          </div>
+        </div>
+        <div class="foot-menu">
+          <button id="sound" aria-pressed="false" aria-keyshortcuts="S"><span>Sound off</span> <kbd aria-hidden="true">S</kbd></button>
+          <button data-dialog="map" aria-keyshortcuts="M">Map <kbd aria-hidden="true">M</kbd></button>
+          <button data-dialog="controls" aria-keyshortcuts="H">Controls <kbd aria-hidden="true">H</kbd></button>
+          <button data-dialog="credits" aria-keyshortcuts="C">Credits <kbd aria-hidden="true">C</kbd></button>
+        </div>
+      </div>
+      <section id="hud" hidden aria-label="Simulation controls">
+        <div class="hud-top">
+          <button
+            class="hud-button"
+            id="exit"
+            aria-label="Return to title screen"
+          >
+            ‹ <span>Menu</span></button
+          ><span id="current-place">Danforth Campus</span>
+        </div>
+        <span class="reticle" aria-hidden="true"></span>
+        <div class="hud-bottom">
+          <button id="mini-map" data-dialog="map" aria-label="Open campus map" aria-keyshortcuts="M">
+            <span id="mini-clip" aria-hidden="true">
+              <span id="mini-layer"></span>
+              <span id="mini-markers"></span>
+              <span id="mini-north">N</span>
+              <span id="mini-player"></span>
+            </span>
+            <kbd aria-hidden="true">M</kbd>
+          </button>
+          <div class="travel-tools">
+            <button data-dialog="student" class="hud-button" aria-keyshortcuts="P">Student <kbd aria-hidden="true">P</kbd></button>
+            <button id="perspective" class="hud-button" title="Switch camera (T)" aria-keyshortcuts="T"><span>Third person</span> <kbd aria-hidden="true">T</kbd></button>
+            <button id="pace" class="hud-button" aria-keyshortcuts="B"><span>Walk</span> <kbd aria-hidden="true">B</kbd></button>
+            <button
+              class="hud-button"
+              data-dialog="controls"
+              aria-label="Open controls"
+              aria-keyshortcuts="H"
+            >Controls <kbd aria-hidden="true">H</kbd></button>
+          </div>
+        </div>
+        <div id="stick" aria-label="Touch movement joystick"><span></span></div>
+        <button id="jump" class="hud-button" aria-label="Jump" aria-keyshortcuts="Space">Jump <kbd aria-hidden="true">Space</kbd></button>
+        <button id="interact" class="hud-button" aria-keyshortcuts="E" hidden><span></span> <kbd aria-hidden="true">E</kbd></button>
+        <span id="walk-hint" role="status"></span>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="dialog-title">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button id="close-modal" aria-label="Close menu">×</button>
+      </div>
+      <div id="dialog-content"></div>
+    </dialog>
+    <noscript>Enable JavaScript to walk the campus.</noscript>
+    <script type="module">
+      async function openLocalPreview() {
+        const feedback = document.querySelector("#load-feedback");
+        const help = document.querySelector("#local-preview");
+        for (const el of document.querySelectorAll(".menu-buttons, #conditions, #home-foot")) el.hidden = true;
+        document.querySelector("#load-status").textContent = "Opening the local simulator…";
+
+        // A file tab can display an image from loopback before navigating there to load modules.
+        function servesCampus(url) {
+          return new Promise(resolve => {
+            const icon = new Image();
+            const timer = setTimeout(() => finish(false), 2000);
+            function finish(found) {
+              clearTimeout(timer);
+              icon.onload = icon.onerror = null;
+              resolve(found);
+            }
+            icon.onload = () => finish(true);
+            icon.onerror = () => finish(false);
+            icon.src = `${url}assets/gate.svg?check=${Date.now()}`;
+          });
+        }
+        for (const link of help.querySelectorAll("a")) {
+          if (await servesCampus(link.href)) {
+            location.replace(link.href + location.search + location.hash);
+            return;
+          }
+        }
+        feedback.hidden = true;
+        help.hidden = false;
+      }
+      if (location.protocol === "file:") await openLocalPreview();
+      else await import("./src/app.js");
+    </script>
+  </body>
+</html>
