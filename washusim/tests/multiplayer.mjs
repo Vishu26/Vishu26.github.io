@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {Bone, BufferGeometry, Group, MeshBasicMaterial, Skeleton, SkinnedMesh} from "../vendor/three.module.min.js";
+import {Bone, BufferGeometry, Group, MeshBasicMaterial, PerspectiveCamera, Skeleton, SkinnedMesh, Vector3} from "../vendor/three.module.min.js";
 import {cloneStudentModel} from "../src/student.js";
 import {joinCampus, readPose, username} from "../src/multiplayer.js";
 import {nameplate} from "../src/online-students.js";
@@ -33,11 +33,11 @@ test("each student animates independent bones while sharing geometry and materia
   assert.equal(b.children[0].material,skin.material);
 });
 
-test("an LCD nameplate fits the full username after the canvas resets its font", t => {
+test("translucent username text fits the canvas and stays small on the screen-right side of the head", t => {
+  const drawn = [];
   const ctx = {
-    font:"10px sans-serif", measureText(text){return {width:text.length*(this.font.includes("39px")?24:6)};},
-    createLinearGradient:()=>({addColorStop(){}}), beginPath(){}, roundRect(){}, fill(){}, stroke(){},
-    save(){}, clip(){}, fillRect(){}, restore(){}, fillText(){},
+    font:"10px sans-serif", measureText(text){return {width:text.length*Number(this.font.match(/(\d+)px/)[1])*.6};},
+    strokeText(){}, fillText(text){drawn.push(text);},
   };
   const canvas = {getContext:()=>ctx};
   for (const prop of ["width","height"]) {
@@ -48,9 +48,27 @@ test("an LCD nameplate fits the full username after the canvas resets its font",
   t.after(()=>delete globalThis.document);
   const root=new Group(), head=new Bone(), name="ABCDEFGHIJKLMNOPQRST";
   root.add(head);
+  root.rotation.y=.7;
+  head.position.y=1.6;
   const label=nameplate({root,head},name);
-  assert.ok(canvas.width>=ctx.measureText(name).width+40);
-  assert.equal(root.getObjectByName("Username").userData.username,name);
+  const sprite=root.getObjectByName("Username");
+  assert.deepEqual(drawn,[name]);
+  assert.ok(!ctx.font.startsWith("10px") && canvas.width>ctx.measureText(name).width);
+  assert.ok(sprite.material.opacity>0 && sprite.material.opacity<1);
+  assert.equal(sprite.center.x,0);
+  const camera=new PerspectiveCamera(57,1,.12,200);
+  for (const [x,z] of [[0,2],[4,0],[0,-30]]) {
+    camera.position.set(x,1.6,z);
+    camera.lookAt(0,1.6,0);
+    camera.updateMatrixWorld();
+    label.follow(camera,800);
+    const anchor=sprite.getWorldPosition(new Vector3()).project(camera);
+    const face=head.getWorldPosition(new Vector3()).project(camera);
+    assert.ok(anchor.x>face.x);
+    const depth=Math.hypot(x,z);
+    const pixels=sprite.scale.y*400*camera.projectionMatrix.elements[5]/depth;
+    assert.ok(pixels>0 && pixels<=18.001);
+  }
   label.dispose();
   assert.equal(root.getObjectByName("Username"),undefined);
 });

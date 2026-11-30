@@ -5,45 +5,39 @@ import { followAngle } from "./motion.js";
 export function nameplate(student, name) {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
-  const font = '600 39px ui-monospace, "SFMono-Regular", Consolas, monospace';
-  const height = canvas.height = 72;
+  const font = '500 46px ui-monospace, "SFMono-Regular", Consolas, monospace';
+  const height = canvas.height = 64;
   ctx.font = font;
-  const width = canvas.width = Math.ceil(ctx.measureText(name).width) + 44;
-  const glass = ctx.createLinearGradient(0, 0, 0, height);
-  glass.addColorStop(0, "rgba(243,246,242,.97)");
-  glass.addColorStop(.48, "rgba(207,214,211,.94)");
-  glass.addColorStop(1, "rgba(172,182,179,.96)");
-  ctx.beginPath();
-  ctx.roundRect(2, 2, width-4, height-4, 13);
-  ctx.fillStyle = glass;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(56,68,63,.86)";
-  ctx.stroke();
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "rgba(63,77,72,.055)";
-  for (let y=5; y<height; y+=4) ctx.fillRect(0,y,width,1);
-  ctx.restore();
+  const width = canvas.width = Math.ceil(ctx.measureText(name).width) + 12;
   ctx.font = font;
-  ctx.fillStyle = "#20312c";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(name, width/2, height/2 + 2);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = "rgba(32,40,37,.72)";
+  ctx.strokeText(name, width/2, height/2);
+  ctx.fillStyle = "#f2f4f3";
+  ctx.fillText(name, width/2, height/2);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  const material = new T.SpriteMaterial({map, transparent:true, depthWrite:false, toneMapped:false});
+  const material = new T.SpriteMaterial({map, transparent:true, opacity:.78, depthWrite:false, toneMapped:false});
   const sprite = new T.Sprite(material);
   sprite.name = "Username";
   sprite.userData.username = name;
-  sprite.scale.set(.28 * width/height, .28, 1);
+  sprite.center.set(0, .5);
   student.root.add(sprite);
-  function follow() {
-    student.head.getWorldPosition(sprite.position);
-    sprite.position.y += .34;
+  const head = new T.Vector3(), axis = new T.Vector3();
+  function follow(camera, viewportHeight) {
+    student.head.getWorldPosition(head);
+    const depth = -sprite.position.copy(head).applyMatrix4(camera.matrixWorldInverse).z;
+    const unitsPerPixel = 2 * Math.max(camera.near, depth) / (viewportHeight * camera.projectionMatrix.elements[5]);
+    const size = Math.min(.16, 18 * unitsPerPixel);
+    sprite.scale.set(size * width/height, size, 1);
+    sprite.position.copy(head)
+      .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 0), .13 + Math.min(.04, 2 * unitsPerPixel))
+      .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 1), .085);
     student.root.worldToLocal(sprite.position);
   }
-  follow();
   return {
     name, follow,
     dispose() { sprite.removeFromParent(); map.dispose(); material.dispose(); },
@@ -69,7 +63,7 @@ export function onlineStudents(sources) {
       peer.pose = pose;
     },
     remove,
-    update(dt, scene, deck, viewer, floor) {
+    update(dt, scene, deck, viewer, floor, camera, viewportHeight) {
       for (const peer of peers.values()) {
         const p = peer.pose;
         if (p.deck !== deck || Math.hypot(p.x-viewer.x,p.z-viewer.z) > (peer.rig ? 240 : 220)) {
@@ -98,7 +92,8 @@ export function onlineStudents(sources) {
         if (peer.label?.name !== p.name) {
           peer.label?.dispose();
           peer.label = nameplate(rig, p.name);
-        } else peer.label.follow();
+        }
+        peer.label.follow(camera, viewportHeight);
       }
     },
   };

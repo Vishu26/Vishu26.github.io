@@ -132,10 +132,12 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
     cancelAnimationFrame(frame);
     onLoss();
   });
+  let viewportHeight = 1;
   function resize() {
     const w = view.clientWidth,
       h = view.clientHeight;
     if (!w || !h) return;
+    viewportHeight = h;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -250,7 +252,6 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
       p.y + clamp(cameraFloor-p.y,-.16,.16)*Math.exp(-17*dt);
     student.position(p.x,cameraFloor,p.z,facing,bike,walking.walkHeight,dt);
     student.pose(dt,speed,bike,turning,jump,walking.walkHeight,crouch);
-    label?.follow();
     const eyeDrop = crouchDrop * crouch;
     if (thirdPerson) {
       const c = chaseView(student.root.position,yaw,pitch,bike,boomDistance,dt,walking,eyeDrop);
@@ -264,6 +265,8 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
       camera.position.set(p.x,cameraFloor+(bike ? 1.85 : 1.68-eyeDrop)+bob,p.z);
       camera.rotation.set(pitch,yaw,0,"YXZ");
     }
+    camera.updateMatrixWorld();
+    if (student.root.visible) label?.follow(camera, viewportHeight);
     student.shadow(walking.walkHeight(p.x,p.z),student.root.visible,bike,!Number.isFinite(walking.overhead(p.x,p.z)));
   }
   let turnRate=0;
@@ -338,7 +341,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
     const from=distance, steps=Math.max(1,Math.ceil(dt*60));
     for(let i=0;i<steps;i++)advance(dt/steps);
     follow(dt,(dt?(distance-from)/dt:0)*(advanceSpeed<0?-1:1),turnRate);
-    others.update(dt, deck ? decks.get(deck.id).scene : scene, deck?.id ?? null, player, walking.walkHeight);
+    others.update(dt, deck ? decks.get(deck.id).scene : scene, deck?.id ?? null, player, walking.walkHeight, camera, viewportHeight);
     onView(player.x,player.z,yaw,facing,deck?.id??null);
     renderView();
     if(t-lastPosition>200){
