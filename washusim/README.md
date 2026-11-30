@@ -28,7 +28,9 @@ Open [the simulator](http://127.0.0.1:4173/) in a browser with WebGL enabled. Th
 
 Enter a username on the title screen or use the suggested guest name. Players who press **Play** on the same site join a shared campus and can see each other’s students and nameplates. The HUD counts connected players including you. Returning to the title screen leaves the campus.
 
-The static site uses Trystero and public Nostr relays for introductions. Browsers exchange names, appearance and movement over WebRTC data channels, with a 32-player room limit. The game runs without a dedicated game server or database. Networks that block direct WebRTC connections can still play solo.
+The static site uses Trystero and public Nostr relays for introductions. Browsers prefer WebRTC data channels. If a direct connection takes too long or fails, each browser encrypts its player updates for the other players and sends them through the relays as ephemeral messages. Movement updates arrive less frequently over this fallback. The campus supports up to 32 players without a dedicated game server or database.
+
+To check multiplayer with two tabs, open the same simulator URL in both, choose Brookings Hall, and press **Play** in each. When both show **2 online**, turn or walk a few steps to see the other character. A regular window and an incognito window can play together.
 
 - Press **Play** to start at the location shown. Use the arrows beside the location name to change the starting point.
 - Press **P** to choose a student, or use the **Choose student** button. Your student choice is saved in this browser. Each session starts in third person. Drag to orbit and press **T** to switch between first and third person. Press **H** to see the controls.

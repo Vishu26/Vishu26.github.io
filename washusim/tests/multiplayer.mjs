@@ -4,6 +4,7 @@ import {Bone, BufferGeometry, Group, MeshBasicMaterial, PerspectiveCamera, Skele
 import {cloneStudentModel} from "../src/student.js";
 import {joinCampus, readPose, username} from "../src/multiplayer.js";
 import {nameplate} from "../src/online-students.js";
+import {openCampusRelay} from "../src/campus-relay.js";
 
 const standing = {
   name:"Rowan", student:"female", x:133, y:4, z:4.2, facing:1.28,
@@ -111,4 +112,61 @@ test("stationary players announce on join and leave without stale peers or callb
   assert.equal(received.length,2);
   assert.deepEqual(gone,["one","two"]);
   assert.equal(leaves,1);
+});
+
+test("isolated sessions exchange encrypted poses over relays, prefer a direct link, and remove departed avatars", async t => {
+  t.mock.timers.enable({apis:["setInterval","Date"],now:1700000000000});
+  const clients=[], events=[], frames=[];
+  function connect(selfId, name) {
+    const socket = new EventTarget();
+    socket.readyState=1;
+    socket.bufferedAmount=0;
+    const state={socket, received:[], left:[], direct:false, pose:{...standing,name}};
+    clients.push(state);
+    socket.send = packet => {
+      const [op,value]=JSON.parse(packet);
+      if (op==="REQ") state.subscription=value;
+      if (op==="EVENT") {
+        events.push(value);
+        for (const client of clients) if (client.subscription && client.socket.readyState===1) {
+          frames.push([client,JSON.stringify(["EVENT",client.subscription,value])]);
+        }
+      }
+    };
+    state.open=openCampusRelay({
+      namespace:"campus relay test", selfId, getSockets:()=>({relay:socket}), getPose:()=>state.pose,
+      isDirect:()=>state.direct, onPose:(key,p)=>state.received.push([key,p]), onLeave:k=>state.left.push(k),
+    });
+    return state;
+  }
+  function advance(ms) {
+    for (let elapsed=0; elapsed<ms; elapsed+=600) {
+      t.mock.timers.tick(600);
+      for (const [client,data] of frames.splice(0)) client.socket.dispatchEvent(new MessageEvent("message",{data}));
+    }
+  }
+  const regular=connect("rtc-a","Rowan"), privateTab=connect("rtc-b","Sage");
+  const [a,b]=await Promise.all([regular.open,privateTab.open]);
+  t.after(()=>{a.close();b.close();});
+  advance(7200);
+  assert.equal(regular.received.at(-1)?.[1].name,"Sage");
+  assert.equal(privateTab.received.at(-1)?.[1].name,"Rowan");
+  assert.equal(a.identify("rtc-b",b.proof),regular.received.at(-1)[0]);
+  assert.equal(a.identify("wrong-endpoint",b.proof),null);
+  assert.ok(events.every(e => !/Rowan|Sage|"facing"/.test(e.content)));
+  const relayed=regular.received.length;
+  regular.direct=privateTab.direct=true;
+  privateTab.pose.x+=4;
+  advance(2400);
+  assert.equal(regular.received.length,relayed);
+  regular.direct=privateTab.direct=false;
+  advance(1200);
+  assert.equal(regular.received.at(-1)[1].x,privateTab.pose.x);
+  const oldPose=events.findLast(e=>e.pubkey===b.proof[0] && e.content.includes('"poses"'));
+  b.close();
+  advance(600);
+  assert.deepEqual(regular.left,[b.proof[0]]);
+  const count=regular.received.length;
+  regular.socket.dispatchEvent(new MessageEvent("message",{data:JSON.stringify(["EVENT",regular.subscription,oldPose])}));
+  assert.equal(regular.received.length,count);
 });
