@@ -1,6 +1,6 @@
 // The room belongs to this installation, so a local preview has its own campus.
 const appId = `washusim/${new URL("../", import.meta.url).href}`;
-const relays = ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nostr.net", "wss://relay.damus.io"];
+const relays = ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nostr.net"];
 async function loadTransport() {
   if (!globalThis.RTCPeerConnection || !globalThis.crypto?.subtle) throw new Error("WebRTC unavailable");
   return import("../vendor/trystero-nostr-0.27.0.js");
