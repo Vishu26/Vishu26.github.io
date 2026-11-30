@@ -39,6 +39,10 @@
         <div class="title-menu">
           <h1 id="title"><span>WashU</span> <span>Simulator</span></h1>
           <div class="menu-buttons">
+            <label class="username-field" for="username">Username
+              <input id="username" type="text" maxlength="40" autocomplete="off" autocapitalize="none"
+                spellcheck="false" enterkeyhint="go" aria-description="Other players see this name above your student. Leave blank to use the guest name.">
+            </label>
             <button class="action main-action" id="play">Play</button>
             <button class="action" data-dialog="student" aria-keyshortcuts="P">Choose student</button>
           </div>
@@ -80,7 +84,8 @@
             aria-label="Return to title screen"
           >
             ‹ <span>Menu</span></button
-          ><span id="current-place">Danforth Campus</span>
+          ><div class="hud-location"><span id="current-place">Danforth Campus</span>
+            <span id="online-status" role="status" aria-live="polite"></span></div>
         </div>
         <span class="reticle" aria-hidden="true"></span>
         <div class="hud-bottom">

@@ -88,6 +88,23 @@ export async function loadStudentModels() {
   return {male,female};
 }
 
+// Keep the loaded meshes and textures shared, but bind each skin to its own cloned bones.
+export function cloneStudentModel(source) {
+  const scene = source.scene.clone(true), copies = new Map();
+  function pair(original, copy) {
+    copies.set(original, copy);
+    original.children.forEach((child, i) => pair(child, copy.children[i]));
+  }
+  pair(source.scene, scene);
+  for (const [original, copy] of copies) {
+    if (!original.isSkinnedMesh) continue;
+    const skeleton = original.skeleton.clone();
+    skeleton.bones = original.skeleton.bones.map(bone => copies.get(bone));
+    copy.bind(skeleton, original.bindMatrix);
+  }
+  return {...source, scene};
+}
+
 // Place a shoe on a stair tread or its pedal without stretching the leg bones.
 function fitLeg(model, side, rider) {
   const bones = ["Thigh","Calf","Foot"].map(part=>model.getObjectByName(`Rig${side}${part}`));
@@ -173,7 +190,7 @@ export function createStudent(scene, sources, materials) {
   const surfaces=new Set();
   root.visible=false;
   ride.bike.visible=false;
-  let selected='male',phase=0;
+  let selected=Object.keys(sources)[0],phase=0;
   for (const [name,{scene:model,animations}] of Object.entries(sources)) {
     model.rotation.y=Math.PI;
     root.add(model);
@@ -205,11 +222,30 @@ export function createStudent(scene, sources, materials) {
     }
     // Both thighs attach to RigSpine. Lean the next spine joint so the legs stay independent.
     const spine=model.getObjectByName("RigSpine1");
-    models[name]={model,mixer,actions,nativeSpeed,legs,bars,spine,spineBeforeLean:spine.quaternion.clone()};
+    models[name]={model,mixer,actions,nativeSpeed,legs,bars,spine,head:model.getObjectByName("RigHead"),spineBeforeLean:spine.quaternion.clone()};
   }
   ride.bike.traverse(part=>{ if(part.isMesh)surfaces.add(part.material); });
   return {
     root,
+    get head() { return models[selected].head; },
+    dispose() {
+      for (const {model,mixer} of Object.values(models)) {
+        mixer.stopAllAction();
+        mixer.uncacheRoot(model);
+        model.traverse(part => part.skeleton?.dispose());
+      }
+      const finishes = new Set();
+      ride.bike.traverse(part => {
+        part.geometry?.dispose();
+        if (part.material) finishes.add(part.material);
+      });
+      for (const material of finishes) material.dispose();
+      shadow.geometry.dispose();
+      shadow.material.map.dispose();
+      shadow.material.dispose();
+      tireShadow.dispose();
+      for (const item of [root,shadow,...contacts]) item.removeFromParent();
+    },
     position(x,height,z,facing,bike,floor,dt) {
       root.position.set(x,height,z);
       root.rotation.y=facing;

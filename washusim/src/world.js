@@ -4,12 +4,14 @@ import { ground, clamp } from "./geometry.js";
 import { buildCampus, loadMaterials } from "./campus.js";
 import { landscapeMaterial } from "./groundscape.js";
 import { atmosphere } from "./atmosphere.js";
-import { createStudent, loadStudentModels } from "./student.js";
+import { cloneStudentModel, createStudent, loadStudentModels } from "./student.js";
+import { nameplate, onlineStudents } from "./online-students.js";
+import { guestName, joinCampus } from "./multiplayer.js";
 import { garageSites, garageEntrances, buildGarage } from "./garage.js";
 import { chaseView, overheadHeight } from "./chase-camera.js";
 import { approachSpeed, crouchDrop, followAngle, jumpMotion, standingHeight, travelPace } from "./motion.js";
 import { frameScale } from "./frame-scale.js";
-export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
+export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNetwork=()=>{}) {
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     antialias: true,
@@ -77,7 +79,9 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
     sky.frame(camera,elapsed);renderer.render(scene,camera);
   }
   const player = new T.Vector3();
-  const student = createStudent(scene,studentModels,m);
+  const localModels = Object.fromEntries(Object.entries(studentModels).map(([k, v]) => [k, cloneStudentModel(v)]));
+  const student = createStudent(scene,localModels,m), others = onlineStudents(studentModels);
+  let appearance = "male", label = null, leaveRoom = null, speedNow = 0;
   let thirdPerson = true, boomDistance = null, facing = 0, orbitHold=0;
   const jump=jumpMotion();
   let advanceSpeed = 0, cameraFloor;
@@ -97,9 +101,34 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
   const keys = new Set(),
     joy = { x: 0, y: 0 };
   const canvas = renderer.domElement;
+  function connect() {
+    if (!active || preview || !label || leaveRoom) return;
+    leaveRoom = joinCampus({
+      getPose() {
+        const still = paused || document.hidden;
+        return {
+          name: label.name, student: appearance, deck: deck?.id ?? null, bike,
+          x: +player.x.toFixed(2), y: +player.y.toFixed(2), z: +player.z.toFixed(2),
+          facing: +Math.atan2(Math.sin(facing),Math.cos(facing)).toFixed(3),
+          speed: still ? 0 : +speedNow.toFixed(2), turn: still ? 0 : +turnRate.toFixed(2),
+          phase: jump.phase, progress: +jump.progress.toFixed(2), crouch: +crouch.toFixed(2),
+        };
+      },
+      onPose: others.receive, onLeave: others.remove, onStatus: onNetwork,
+    });
+  }
+  function disconnect() { leaveRoom?.(); leaveRoom = null; }
+  function leaveGame() {
+    disconnect();
+    label?.dispose();
+    label = null;
+  }
+  window.addEventListener("pagehide", disconnect);
+  window.addEventListener("pageshow", e => { if (e.persisted) connect(); });
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     active = false;
+    leaveGame();
     cancelAnimationFrame(frame);
     onLoss();
   });
@@ -215,11 +244,13 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
   }
   function follow(dt, speed, turning = 0) {
     const p = player;
+    speedNow = speed;
     // Ease over stair risers while the collision capsule stays on its actual tread.
     cameraFloor = !dt || cameraFloor === undefined || !jump.grounded ? p.y :
       p.y + clamp(cameraFloor-p.y,-.16,.16)*Math.exp(-17*dt);
     student.position(p.x,cameraFloor,p.z,facing,bike,walking.walkHeight,dt);
     student.pose(dt,speed,bike,turning,jump,walking.walkHeight,crouch);
+    label?.follow();
     const eyeDrop = crouchDrop * crouch;
     if (thirdPerson) {
       const c = chaseView(student.root.position,yaw,pitch,bike,boomDistance,dt,walking,eyeDrop);
@@ -307,6 +338,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
     const from=distance, steps=Math.max(1,Math.ceil(dt*60));
     for(let i=0;i<steps;i++)advance(dt/steps);
     follow(dt,(dt?(distance-from)/dt:0)*(advanceSpeed<0?-1:1),turnRate);
+    others.update(dt, deck ? decks.get(deck.id).scene : scene, deck?.id ?? null, player, walking.walkHeight);
     onView(player.x,player.z,yaw,facing,deck?.id??null);
     renderView();
     if(t-lastPosition>200){
@@ -314,10 +346,22 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
       lastPosition = t;
     }
   }
-  function teleport(place) {
+  function teleport(place, spread = false) {
     resetInput();
     enterLayer(place.deck);
-    const [x, z] = place.pos;
+    let [x, z] = place.pos;
+    // Keep new arrivals within a few steps of their chosen entrance, on reachable ground.
+    if (spread) {
+      const startHeight = walking.walkHeight(x,z);
+      for (let i=0; i<12; i++) {
+        const angle = Math.random()*Math.PI*2, r = .9 + Math.random()*1.3;
+        const dx = r*Math.cos(angle), dz = r*Math.sin(angle);
+        if ([.25,.5,.75,1].every(t => {
+          const px=x+t*dx, pz=z+t*dz, h=walking.walkHeight(px,pz);
+          return !walking.blocked(px,pz) && Math.abs(h-startHeight)<.45 && walking.overhead(px,pz)-h>standingHeight;
+        })) { x+=dx; z+=dz; break; }
+      }
+    }
     player.set(x, walking.walkHeight(x, z), z);
     yaw = Math.atan2(x - place.target[0], z - place.target[1]);
     pitch = thirdPerson ? .025 : place.id === "lopata" ? 0 : .105;
@@ -359,7 +403,10 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
       teleport(deck?{pos:a.surface,target:a.exitTarget}:
         {deck:site.id,pos:a.landing,target:site.center});
     },
-    selectStudent: student.select,
+    selectStudent(value) {
+      appearance = value === "female" ? "female" : "male";
+      student.select(appearance);
+    },
     setPerspective(value) {
       thirdPerson = value !== "first";
       boomDistance = null;
@@ -370,6 +417,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
       }
     },
     preview(place, { renderNow = false } = {}) {
+      leaveGame();
       enterLayer(null);
       preview = place;
       student.root.visible = false;
@@ -402,16 +450,20 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}) {
       sky.update(conditions, materials, renderer, campus.trees);
       student.setConditions(conditions.solar,conditions.report?.cloud??.13,m.campusStone.envMapIntensity);
     },
-    start(place, { renderNow = false } = {}) {
+    start(place, { renderNow = false, username = guestName() } = {}) {
+      leaveGame();
+      label = nameplate(student, username);
       preview = null;
       camera.fov = thirdPerson ? 57 : 69;
       camera.updateProjectionMatrix();
-      teleport(place);
+      teleport(place, true);
       resize();
       beginFrames(renderNow);
+      connect();
       view.focus({ preventScroll: true });
     },
     stop() {
+      leaveGame();
       active = false;
       pause(true);
       cancelAnimationFrame(frame);

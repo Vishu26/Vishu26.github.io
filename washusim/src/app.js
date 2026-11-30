@@ -5,6 +5,7 @@ import { garageSites } from "./garage.js";
 import { setTerrain } from "./geometry.js";
 import { Ambience } from "./sound.js";
 import { watchCampusConditions, campusTime } from "./weather.js";
+import { username, guestName } from "./multiplayer.js";
 const $ = (s) => document.querySelector(s),
   dialog = $("#modal"),
   content = $("#dialog-content"),
@@ -19,6 +20,9 @@ function remember(key,value) {
   try { localStorage.setItem("washu."+key,value); } catch { /* Private browsing. */ }
 }
 let student = preference("student","male") === "female" ? "female" : "male";
+const nameField = $("#username"), guest = guestName();
+nameField.value = username(preference("username", ""));
+nameField.placeholder = guest;
 let perspective = "third";
 let world,
   boot,
@@ -127,7 +131,7 @@ function bootWorld() {
         $("#hud").hidden = true;
         still.classList.remove("ready");
         openMenu("graphics");
-      },onView),
+      },onView, text => { $("#online-status").textContent = text; }),
     )
     .then(async (w) => {
       await afterPaint();
@@ -152,6 +156,9 @@ function bootWorld() {
 async function play(startAt) {
   if (wantsPlay || playing) return;
   wantsPlay = true;
+  const chosenName = username(nameField.value);
+  nameField.value = chosenName;
+  remember("username", chosenName);
   $("#play").disabled = true;
   const fromPreview = Boolean(world);
   const ready = bootWorld();
@@ -165,7 +172,7 @@ async function play(startAt) {
     }
     closeMenu();
     setPerspective("third");
-    w.start(startAt?.pos ? startAt : places[selected], { renderNow: true });
+    w.start(startAt?.pos ? startAt : places[selected], { renderNow: true, username: chosenName || guest });
     still.classList.add("ready");
     playing = true;
     $("#title-screen").hidden = $("#home-foot").hidden = true;
@@ -431,6 +438,9 @@ function creditsMenu() {
     <a href="CREDITS.md" target="_blank" rel="noopener">Asset sources and licenses</a>`;
 }
 $("#play").onclick = play;
+nameField.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); play(); }
+});
 $("#exit").onclick = title;
 $("#interact").onclick=()=>{world?.interact();view.focus({preventScroll:true});};
 $("#pace").onclick = togglePace;
@@ -452,8 +462,8 @@ document
   .forEach((b) => (b.onclick = () => openMenu(b.dataset.dialog)));
 window.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if(e.target.closest?.("input:not([type=radio]),textarea,[contenteditable=true]"))return;
   if(dialog.open){
-    if(e.target.closest?.("input:not([type=radio]),textarea,[contenteditable=true]"))return;
     const closeKey={map:"KeyM",controls:"KeyH",student:"KeyP",credits:"KeyC"}[menu];
     if(e.code===closeKey){e.preventDefault();closeMenu();}
     return;

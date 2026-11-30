@@ -56,6 +56,7 @@ The window reflection panoramas were rendered from the modeled quad, the enginee
 
 - NOAA / National Weather Service supplies St. Louis area airport observations. [St. Louis forecast office](https://www.weather.gov/lsx/) · [Weather API](https://www.weather.gov/documentation/services-web-api)
 - Three.js is included under the MIT license. [Three.js](https://threejs.org/) · [Included license](vendor/THREE-LICENSE.txt)
+- Multiplayer uses Trystero 0.27.0 with its Nostr signaling adapter and the bundled noble-secp256k1 library, both distributed under the MIT license. [Trystero](https://github.com/dmotz/trystero) · [Trystero license](vendor/TRYSTERO-LICENSE.txt) · [noble-secp256k1 license](vendor/NOBLE-SECP256K1-LICENSE.txt)
 
 ## Students
 

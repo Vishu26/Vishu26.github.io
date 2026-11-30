@@ -122,6 +122,31 @@ body.playing .vignette {
   display: grid;
   gap: 9px;
 }
+.username-field {
+  display: grid;
+  gap: 4px;
+  padding: 7px 13px 8px;
+  pointer-events: auto;
+  text-align: left;
+  background: #202a26ce;
+  backdrop-filter: blur(5px);
+  border: 1px solid #e3ebe294;
+  color: #e0e7de;
+  font-size: 9px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.username-field:focus-within { outline: 2px solid #fafcf4; outline-offset: 2px; }
+#username {
+  min-width: 0;
+  padding: 0;
+  outline: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: 16px/1.2 ui-monospace, monospace;
+}
+#username::placeholder { color: #c0cbc3; opacity: 1; }
 #local-preview {
   max-width: 30em;
   padding: 5px 20px;
@@ -272,12 +297,14 @@ body.playing .vignette {
   text-transform: uppercase;
   letter-spacing: 0.21em;
   font-size: 10px;
-  line-height: 35px;
+  line-height: 1.3;
   color: #fff;
   text-shadow:
     0 1px 5px #000,
     0 0 10px #162016;
 }
+.hud-location { display: grid; gap: 3px; max-width: 42vw; }
+#online-status { color: #e0eae3; font-size: 10px; text-shadow: 0 1px 4px #000, 0 0 6px #17231e; }
 .hud-bottom {
   bottom: max(16px, env(safe-area-inset-bottom));
   align-items: flex-end;
