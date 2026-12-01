@@ -23,72 +23,6 @@ function sportsNet() {
   net.forceSinglePass = true;
   return net;
 }
-const stand = { x: -740.1, z: 54.72, angle: 0.118, length: 113.9, rows: 10, pitch: 0.91, rise: 0.255 };
-function standPoint(u, v, h) {
-  const c = Math.cos(stand.angle),
-    s = Math.sin(stand.angle);
-  const x = stand.x + u * c - v * s,
-    z = stand.z + u * s + v * c;
-  return [x, ground(x, z) + h, z];
-}
-export function standHeight(x, z) {
-  const c = Math.cos(stand.angle),
-    s = Math.sin(stand.angle),
-    dx = x - stand.x,
-    dz = z - stand.z;
-  const u = dx * c + dz * s,
-    v = dz * c - dx * s;
-  if (u < 0 || u > stand.length || v < 0 || v >= stand.rows * stand.pitch) return -Infinity;
-  return ground(x, z) + 0.12 + Math.floor(v / stand.pitch) * stand.rise;
-}
-function grandstand(mesh, m) {
-  // Concrete tread and riser strips follow the south sideline. Transverse aisles
-  // interrupt the aluminum bench rows and connect the concourse with the field.
-  const { length, rows, pitch, rise } = stand,
-    sections = 6,
-    span = length / sections;
-  for (let row = 0; row < rows; row++) {
-    const v = row * pitch,
-      h = 0.12 + row * rise;
-    for (let i = 0; i < sections; i++) {
-      const a = i * span,
-        b = (i + 1) * span,
-        at = (u, d, y) => standPoint(u, v + d, h + y);
-      mesh.quad(m.curb, at(a, 0, 0), at(a, pitch, 0), at(b, pitch, 0), at(b, 0, 0));
-      mesh.quad(m.curb, at(a, 0, -rise), at(a, 0, 0), at(b, 0, 0), at(b, 0, -rise));
-      mesh.quad(
-        m.enamel,
-        at(a + 0.75, 0.4, 0.32),
-        at(a + 0.75, 0.66, 0.32),
-        at(b - 0.75, 0.66, 0.32),
-        at(b - 0.75, 0.4, 0.32),
-      );
-      mesh.quad(
-        m.rail,
-        at(a + 0.75, 0.4, 0.24),
-        at(a + 0.75, 0.4, 0.32),
-        at(b - 0.75, 0.4, 0.32),
-        at(b - 0.75, 0.4, 0.24),
-      );
-      if (row === rows - 1) {
-        mesh.quad(m.curb, at(a, pitch, -h), at(b, pitch, -h), at(b, pitch, 0), at(a, pitch, 0));
-        mesh.tube(m.rail, at(a, pitch, 0.93), at(b, pitch, 0.93), 0.032, 6);
-        for (let post = 0; post < 6; post++) {
-          const u = a + (span * post) / 6;
-          mesh.tube(m.rail, at(u, pitch, 0), at(u, pitch, 0.93), 0.027, 6);
-        }
-      }
-    }
-    for (const u of [0, length])
-      mesh.quad(
-        m.curb,
-        standPoint(u, v, 0),
-        standPoint(u, v + pitch, 0),
-        standPoint(u, v + pitch, h),
-        standPoint(u, v, h),
-      );
-  }
-}
 function markDiamond(c, site) {
   const { base } = diamondFrame(site),
     b = Math.cos(site.bearing),
@@ -126,33 +60,6 @@ function markDiamond(c, site) {
     c.stroke();
   }
 }
-function markTrack(c, site) {
-  // The polygon includes the field-event apron at each end. Racing lanes follow
-  // the tangent oval through it, independent of the outline of the apron.
-  c.translate(-677.96, 11.56);
-  c.rotate(0.122);
-  const half = 44.8,
-    inner = 34.48,
-    lane = 1.1;
-  for (let i = 0; i <= site.lanes; i++) {
-    const r = inner + i * lane;
-    c.beginPath();
-    c.moveTo(-half, -r);
-    c.lineTo(half, -r);
-    c.arc(half, 0, r, -Math.PI / 2, Math.PI / 2);
-    c.lineTo(-half, r);
-    c.arc(-half, 0, r, Math.PI / 2, Math.PI * 1.5);
-    c.stroke();
-  }
-  c.beginPath();
-  c.moveTo(half, inner);
-  c.lineTo(half, inner + lane * site.lanes);
-  c.stroke();
-  c.font = "bold .77px sans-serif";
-  c.fillStyle = c.strokeStyle;
-  c.textAlign = "center";
-  for (let i = 0; i < site.lanes; i++) c.fillText(String(i + 1), half - 1.25, inner + (i + 0.78) * lane);
-}
 function paintMark(c,image,center,angle,width){
   const height=width*image.height/image.width;
   c.save();
@@ -162,13 +69,13 @@ function paintMark(c,image,center,angle,width){
   c.drawImage(image,-width/2,-height/2,width,height);
   c.restore();
 }
-export function athletics(scene, data, m, wordmark) {
+export function athletics(scene, data, m, wordmark, stand) {
   const fittings = new Surfaces(),
     posts = new T.MeshStandardMaterial({ color: 0xe3ba51, roughness: 0.66 });
   const rim = new T.MeshStandardMaterial({ color: 0xa94d2d, roughness: 0.64 }),
     netMesh = sportsNet(),
     areas = [];
-  grandstand(fittings, m);
+  stand?.build(fittings, m);
   for (const { line, height } of data.landscape.fences) {
     for (let i = 1; i < line.length; i++) {
       const [x, z] = line[i - 1],
@@ -203,7 +110,6 @@ export function athletics(scene, data, m, wordmark) {
     if (
       ![
         "field",
-        "track",
         "baseball",
         "softball",
         "tennis",
@@ -283,8 +189,7 @@ export function athletics(scene, data, m, wordmark) {
         fittings.quad(m.enamel, at(0, a, ya - 0.041), at(0, b, yb - 0.041), at(0, b, yb), at(0, a, ya));
       }
     }
-    if (sport === "track") markTrack(c, site);
-    else if (site.home) {
+    if (site.home) {
       if(sport==="softball")paintMark(c,wordmark,diamondFrame(site).point(30.5,30.5),site.bearing+Math.PI/4,13.3);
       markDiamond(c, site);
     }

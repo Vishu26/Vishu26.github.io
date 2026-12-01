@@ -6,12 +6,14 @@ import { busPlaza } from '../src/bus-plaza.js';
 import { garageSites } from '../src/garage.js';
 import { campusMapView, directory, mapHit, nearbyPlace, northUpView, zoomMapView } from '../src/map.js';
 import { diamondFrame } from '../src/playing-surfaces.js';
-import { contains, ground, setTerrain } from '../src/geometry.js';
+import { contains, ground, setTerrain, Surfaces } from '../src/geometry.js';
 import { atlasTransform } from '../src/minimap.js';
 import { frameScale } from '../src/frame-scale.js';
 import { overheadHeight } from '../src/chase-camera.js';
-import { groundDetails } from '../src/groundscape.js';
-import { MeshBasicMaterial, Scene } from '../vendor/three.module.min.js';
+import { groundDetails, terrain } from '../src/groundscape.js';
+import { stairLayout } from '../src/stairways.js';
+import { trackAprons } from '../src/running-track.js';
+import { DoubleSide, MeshBasicMaterial, Raycaster, Scene, Vector3 } from '../vendor/three.module.min.js';
 
 const asset=name=>readFileSync(new URL('../assets/'+name,import.meta.url));
 const data=JSON.parse(asset('campus.json')),heights=asset('terrain.bin');
@@ -233,6 +235,64 @@ test('track lanes encircle the field and the two diamonds have walkable, regulat
   }
   const entries=directory(data,sites),swamp=entries.find(e=>e.name==='The Swamp');
   assert.equal(nearbyPlace(entries,swamp.pos,swamp),swamp);assert.equal(nearbyPlace(entries,swamp.pin,null),swamp);
+});
+
+test('the running surface preserves the field-event aprons, grass infield and outer edge',()=>{
+  const track=data.landscape.areas.find(a=>a.kind==='track');
+  const {mask,region}=trackAprons(track);
+  const [west,north,w,h]=region.toArray(),bytes=mask.image.data;
+  let inside=0,outside=0;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const x=west+i+.5,z=north+j+.5;
+    const inTrack=contains(x,z,track.p)&&!track.holes.some(r=>contains(x,z,r));
+    const ink=bytes[j*w+i];
+    if(Math.abs(ink-127.5)<=.5)continue;
+    assert.equal(ink>127.5,inTrack);
+    if(inTrack)inside++;else outside++;
+  }
+  assert.ok(inside>3000 && outside>3000);
+});
+
+test('Francis grandstand treads and aisles match walking height and clear both terrain detail levels',()=>{
+  const c=Math.cos(.118),s=Math.sin(.118),p=(u,v)=>[-740.1+u*c-v*s,54.72+u*s+v*c];
+  const g=data.terrain;
+  const site={...data,stairs:[],buildings:[],terrain:{...g,x:g.x+8*Math.floor((-752-g.x)/8),
+    z:g.z+8*Math.floor((40-g.z)/8),w:73,h:29}};
+  const stairs=stairLayout(site),floorScene=new Scene(),landScene=new Scene(),mesh=new Surfaces();
+  const m=new Proxy({}, {get:(cache,k)=>cache[k]??=new MeshBasicMaterial({side:DoubleSide})});
+  const floor=groundDetails(new Scene(),m,site,stairs);
+  stairs.stand.build(mesh,m);mesh.finish(floorScene);floorScene.updateMatrixWorld(true);
+  const update=terrain(landScene,m,site,[],stairs);
+  landScene.updateMatrixWorld(true);
+  const ray=new Raycaster(),down=new Vector3(0,-1,0);
+  function hits(scene,x,z,y,range){
+    ray.set(new Vector3(x,y,z),down);ray.far=range;
+    return ray.intersectObjects(scene.children);
+  }
+  const aisle=113.9/6+.45;
+  const checks=[.4,5,aisle,66,113.55].flatMap(u=>
+    [-5.8,-4.1,...Array.from({length:11},(_,i)=>[i+.22,i+.82]).flat().map(t=>-2.8+t*1.08),9.25,10.6].map(v=>p(u,v)));
+  for(const camera of [{x:-680,z:55},{x:0,z:650}]){
+    update(camera);
+    for(const [x,z] of checks){
+      const y=floor(x,z),hit=hits(floorScene,x,z,y+.05,.1)[0];
+      assert.ok(hit && Math.abs(hit.point.y-y)<.0003,`tread at ${x}, ${z}`);
+      assert.equal(hits(landScene,x,z,25,16).length,0,`terrain inside deck at ${x}, ${z}`);
+    }
+    for(const v of [-6.15,11.1]){
+      const [x,z]=p(52,v);
+      assert.ok(Math.abs(hits(landScene,x,z,25,16)[0].point.y-ground(x,z))<.001);
+    }
+  }
+  let previous;
+  for(let v=-6;v<10.9;v+=.085){
+    const [x,z]=p(aisle,v),y=floor(x,z);
+    assert.equal(blocked(x,z),false,`aisle at ${v}`);
+    if(previous!==undefined)assert.ok(Math.abs(y-previous)<.19);
+    previous=y;
+  }
+  assert.ok(blocked(...p(7,-2.8+.59))); // bench
+  assert.ok(blocked(...p(113.9/6,.44))); // aisle rail
 });
 test('zoom and pan preserve map picking at both compass bearings',()=>{
   const entries=directory(data,sites),destination=entries.find(e=>e.name==='South 40 Sand Volleyball Court');

@@ -1,6 +1,7 @@
 import * as T from "../vendor/three.module.min.js";
 import { ground, clamp, contains, Surfaces, SiteGrid } from "./geometry.js";
 import { paintPlayingSurfaces, paintShelterPads } from "./playing-surfaces.js";
+import { trackShader, trackUniforms } from "./running-track.js";
 import { stationCutGLSL, stationFloor } from './skinker.js';
 import { stairLayout } from './stairways.js';
 import { buildBowles } from './mallinckrodt.js';
@@ -32,7 +33,9 @@ export async function landscapeMaterial(m, tx, data, snow) {
   sportSheet.width=Math.ceil(scale*width);sportSheet.height=Math.ceil(scale*height);
   const pen=sportSheet.getContext("2d");
   pen.scale(sportSheet.width/width,sportSheet.height/height);pen.translate(-west,-north);
-  paintPlayingSurfaces(pen,data.landscape.areas);
+  const track=data.landscape.areas.find(area=>area.kind==="track");
+  const trackMaps=track && trackUniforms(track);
+  paintPlayingSurfaces(pen,data.landscape.areas.filter(area=>area!==track));
   paintShelterPads(pen,data.landscape.canopies,'#b2b1a7');
   const sportGround=new T.CanvasTexture(sportSheet);
   sportGround.flipY=false;sportGround.colorSpace=T.SRGBColorSpace;sportGround.anisotropy=4;
@@ -81,6 +84,7 @@ export async function landscapeMaterial(m, tx, data, snow) {
       brookingsInlay: { value: inlay },
       sportGround: { value: sportGround },
       sportRegion: {value:new T.Vector4(west,north,width,height)},
+      ...trackMaps,
       groundColor: { value: color },
       groundNormal: { value: normal },
       region: { value: region },
@@ -100,6 +104,7 @@ export async function landscapeMaterial(m, tx, data, snow) {
       uniform sampler2D cover, details, walkJoints, sportGround, brookingsInlay;
       uniform highp sampler2DArray groundColor, groundNormal;
       uniform float snow, wet, dormant;
+      ${track ? trackShader : ""}
 
       // Explicit UV gradients keep mip selection stable across material boundaries.
       float landNoise(vec2 p) {
@@ -191,6 +196,7 @@ export async function landscapeMaterial(m, tx, data, snow) {
       diffuseColor.rgb*=mix(vec3(1.),vec3(1.15,.96,.86),dormant*lawn);
       diffuseColor.rgb *= (1.-c.b*perimeterSeam*.18)*(1.-c.r*seams*.29);
       vec4 pitch=texture2D(sportGround,(siteXZ-sportRegion.xy)/sportRegion.zw);
+      ${track ? "float trackInk=runningTrack(siteXZ,dx,dy,pitch);" : ""}
       if(pitch.a>.001){
         bool turf=pitch.g>pitch.r*1.12;
         vec3 grainUV=vec3(siteXZ/(turf?1.45:1.1),turf?0.:1.);
@@ -198,6 +204,7 @@ export async function landscapeMaterial(m, tx, data, snow) {
         float grain=textureGrad(groundColor,grainUV,dx/freq,dy/freq).g;
         float variation=turf?.76+1.45*grain:.58+1.04*grain;
         diffuseColor.rgb=mix(diffuseColor.rgb,pitch.rgb*variation,pitch.a);
+        ${track ? "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.80,.74)*(.92+.18*grain),trackInk);" : ""}
         vec4 micro=textureGrad(groundNormal,grainUV,dx/freq,dy/freq);
         nr=mix(nr,mix(vec4(.5,.5,1.,.92),micro,.7),pitch.a);
       }
@@ -226,13 +233,13 @@ export async function landscapeMaterial(m, tx, data, snow) {
       "vec3 groundN=nr.xyz*2.-1.;groundN.xy*=mix(.27,.41,lawn);normal=normalize(tbn*groundN);",
     );
   };
-  mat.customProgramCacheKey = () => "campus-ground-and-fields-v7";
+  mat.customProgramCacheKey = () => `campus-ground-and-fields-v8-${Boolean(track)}`;
   m.terrain = mat;
   return { wet, dormant };
 }
 // Retain the survey triangles at foundations where an eight-metre approximation
 // would visibly move the ground up a wall or down past an entrance.
-function foundationCells({terrain:g, buildings=[]}) {
+function foundationCells({terrain:g, buildings=[]}, stand) {
   const cols=Math.ceil((g.w-1)/4), rows=Math.ceil((g.h-1)/4), size=4*g.step;
   const marked=new Uint8Array(cols*rows);
   function mark(x,z) {
@@ -261,6 +268,11 @@ function foundationCells({terrain:g, buildings=[]}) {
       error=Math.max(error,Math.abs(coarse-elevation(u,v)));
     }
     marked[k]=error>.08;
+  }
+  if(stand) {
+    const [west,north,east,south]=stand.bounds;
+    for(let z=north-size;z<=south+size;z+=size)
+      for(let x=west-size;x<=east+size;x+=size)mark(x,z);
   }
   return (i,j)=>i>=0 && j>=0 && i<g.w-1 && j<g.h-1 && !!marked[Math.floor(j/4)*cols+Math.floor(i/4)];
 }
@@ -319,7 +331,7 @@ function distantTerrain(grid, i, j, w, h, refined) {
 }
 export function terrain(scene, m, data, courts=[], stairs=stairLayout(data)) {
   const grid = data.terrain,
-    refined = foundationCells(data),
+    refined = foundationCells(data,stairs.stand),
     stride = 64,
     tiles = [];
   for (let j = 0; j < grid.h - 1; j += stride)
@@ -343,7 +355,7 @@ export function terrain(scene, m, data, courts=[], stairs=stairLayout(data)) {
       g.computeVertexNormals();
       const low = distantTerrain(grid, i, j, w, h, refined),
         tile = new T.Mesh(low, m.terrain);
-      if(stairs.flights.some(({bounds:b})=>b[0]<x+w*grid.step&&b[2]>x&&b[1]<z+h*grid.step&&b[3]>z)){
+      if((stairs.cutouts??stairs.flights).some(({bounds:b})=>b[0]<x+w*grid.step&&b[2]>x&&b[1]<z+h*grid.step&&b[3]>z)){
         stairs.trimGeometry(g);stairs.trimGeometry(low);
       }
       tile.receiveShadow = true;
@@ -552,6 +564,8 @@ export function groundDetails(scene, m, data, stairs=stairLayout(data),bus=null)
   }
   surf.finish(scene);
   function walkHeight(x,z){
+    const standFloor=stairs.stand?.height(x,z);
+    if(standFloor!==undefined)return standFloor;
     if(bus && x>-269 && x<-249 && z>115 && z<125){
       const [u,v]=bus.local(x,z);
       if(bus.padRise(u,v)>0)return bus.deck(u,v)+.012;

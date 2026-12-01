@@ -102,7 +102,7 @@ export function buildOlinLibrary(p,m,landings,aprons) {
   const datum=p.matrixWorld.elements[13], porchTop=3.37;
   block(p,m.curb,0,3.52,0,70.50,.30,70.70);
   block(p,m.libraryGlass,0,5.02,0,65.90,2.75,66.20,2.7);
-  block(p,m.cream,0,13.18,0,70.60,.48,70.80);
+  block(p,m.libraryRoof,0,13.18,0,70.60,.48,70.80);
 
   const lobby=(u,y,d)=>[4.04+u,y,30.66+d];
   const worldLobby=landmarkFrame(p,lobby);

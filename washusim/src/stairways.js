@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import { clamp, ground, SiteGrid } from './geometry.js';
 import { bowlesSeating, bowlesPlanters } from './mallinckrodt.js';
+import { francisStand } from './francis-stand.js';
 
 function flightInfo(row) {
   const [a,b,w,n,y0,y1,rail,east]=row, len=Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -80,8 +81,10 @@ export function stairLayout(data){
     grid.add(f,x-8.01,z-8.01,X+8.01,Z+8.01);
   }
   const site=data.landscape?.mallinckrodt,rows=bowlesSeating(site,flights),planters=bowlesPlanters(site,rows);
+  const stand=data.landscape?.areas?.some(area=>area.kind==="track") ? francisStand() : null;
+  const seating=stand ? [...rows,stand] : rows;
   const seatingGrid=new SiteGrid(16);
-  for(const row of rows){
+  for(const row of seating){
     const [x,z,X,Z]=row.bounds;seatingGrid.add(row,x-8.01,z-8.01,X+8.01,Z+8.01);
   }
   function candidates(x,z,X,Z){
@@ -132,5 +135,5 @@ export function stairLayout(data){
     return grid.at(x,z).find(f=>Math.abs(f.across(x,z))<=f.w/2&&
       f.along(x,z)>=-f.aprons[0]&&f.along(x,z)<=f.len+f.aprons[1]);
   }
-  return {flights,candidates,clip,trimGeometry,stairAt,rows,planters};
+  return {flights,candidates,clip,trimGeometry,stairAt,rows,planters,stand,cutouts:[...flights,...seating]};
 }

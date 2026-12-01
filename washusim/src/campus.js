@@ -2,7 +2,8 @@ import { outdoorFurniture, parksideShadeTables } from './outdoors.js';
 import {streetBarriers} from './street-sites.js';
 import {busPlaza} from './bus-plaza.js';
 import {bikeBarrier} from './parked-bicycles.js';
-import { athletics, standHeight } from './athletics.js';
+import { athletics } from './athletics.js';
+import { francisStand } from './francis-stand.js';
 import * as T from "../vendor/three.module.min.js";
 import {
   Surfaces,
@@ -191,6 +192,10 @@ export async function loadMaterials(renderer) {
   m.grass.color.set(0xb3cb92);
   m.trim = make(0xc6b594);
   m.cream = make(0xd4c9ad);
+  // The enclosed roof slab casts from its back faces. This keeps its sunlit
+  // top from shadowing itself while the pavilion still casts onto the roof.
+  m.libraryRoof = m.cream.clone();
+  m.libraryRoof.side = T.FrontSide;
   m.glass = make(0x526b6b, { metalness: 0.54, roughness: 0.21 });
   m.metal = make(0x323d38, { metalness: 0.4, roughness: 0.48 });
   m.usFlag = make(0xffffff, { map: tx["us-flag"] });
@@ -340,8 +345,8 @@ export async function loadMaterials(renderer) {
 }
 export function buildCampus(scene, data, m, tx, multiDraw=false) {
   setTerrain(data.terrain);
-  const courts=athletics(scene,data,m,tx["athletics-mark"].image);
   const stairs=stairLayout(data);
+  const courts=athletics(scene,data,m,tx["athletics-mark"].image,stairs.stand);
   const bus=busPlaza(data.landscape?.mallinckrodt);
   const updateTerrain = terrain(scene, m, data,courts,stairs);
   const walkHeight = groundDetails(scene, m, data,stairs,bus);
@@ -368,9 +373,9 @@ export function buildCampus(scene, data, m, tx, multiDraw=false) {
   return {
     flags,
     trees,
-    blocked: walkingCollision(data),
+    blocked: walkingCollision(data,stairs.stand),
     lights,
-    walkHeight:(x,z)=>Math.max(landings.heightAt(x,z),standHeight(x,z),stage?.floor(x,z)??-Infinity),
+    walkHeight:(x,z)=>Math.max(landings.heightAt(x,z),stage?.floor(x,z)??-Infinity),
     updateLamps,
     updateTerrain,
     updateFacades,
@@ -378,7 +383,7 @@ export function buildCampus(scene, data, m, tx, multiDraw=false) {
     updateClock,
   };
 }
-export function walkingCollision(data) {
+export function walkingCollision(data, stand=data.landscape?.areas?.some(a=>a.kind==="track") ? francisStand() : null) {
   const buildingsBySite=new SiteGrid(),piersBySite=new SiteGrid();
   for(const b of data.buildings){
     if(isBeaumont(b))continue;
@@ -397,6 +402,7 @@ export function walkingCollision(data) {
     outdoor.add({x,z,dx:ex-x,dz:ez-z,r2:r*r},Math.min(x,ex)-r,Math.min(z,ez)-r,Math.max(x,ex)+r,Math.max(z,ez)+r);
   }
   skinkerObstacles(addObstacle);
+  stand?.barriers(addObstacle);
   seatWallBarriers(data.landscape?.olinWalls||[],addObstacle);
   if(data.buildings.some(isBeaumont))beaumontStage().barriers(addObstacle);
   for(const [x,z] of parksideShadeTables)addObstacle(x,z,x,z,.54);
