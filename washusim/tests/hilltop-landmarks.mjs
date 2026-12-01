@@ -6,10 +6,11 @@ import { buildings } from '../src/architecture.js';
 import { beaumontStage, isBeaumont } from '../src/beaumont.js';
 import { walkingCollision } from '../src/campus.js';
 import { overheadHeight } from '../src/chase-camera.js';
-import { edgeFrame, lowerWindow } from '../src/elevations.js';
+import { edgeFrame, entranceLandings, lowerWindow } from '../src/elevations.js';
 import { towerFlags } from '../src/flags.js';
 import { ground, setTerrain } from '../src/geometry.js';
 import { groundDetails, terrain as buildTerrain } from '../src/groundscape.js';
+import { addLandmarks } from '../src/landmarks.js';
 import { severTower } from '../src/hilltop-passages.js';
 import { arcadePiers } from '../src/quad-arcade.js';
 import { stairLayout } from '../src/stairways.js';
@@ -30,6 +31,80 @@ function sightline(scene, from, to) {
   return new Raycaster(from, direction.normalize(), 0, length).intersectObjects(scene.children)
     .filter(hit => hit.object.parent.visible);
 }
+
+test('Olin’s concrete skirt, glass and porch columns meet the sloping pavement on all four sides', () => {
+  const scene=new Scene(),landings=entranceLandings(),blocked=walkingCollision(campus);
+  addLandmarks(scene,materials,campus,landings);
+  scene.updateMatrixWorld(true);
+  const point=(u,v,h)=>{
+    const yaw=-.124,x=-150.4+u*Math.cos(yaw)+v*Math.sin(yaw),z=-64.8-u*Math.sin(yaw)+v*Math.cos(yaw);
+    return new Vector3(x,h,z);
+  };
+  for(let side=0;side<4;side++){
+    const c=Math.round(Math.cos(side*Math.PI/2)),s=Math.round(Math.sin(side*Math.PI/2));
+    const at=(u,d,h)=>point(c*u+s*d,-s*u+c*d,h);
+    const depth=side%2?30.55:31;
+    for(const u of [-15.5,11.5,24.4]){
+      const p=at(u,depth,0),grade=ground(p.x,p.z);
+      for(const [offset,material] of [[.045,materials.plinth],[.40,materials.libraryGlass]]){
+        const hits=sightline(scene,at(u,depth+.25,grade+offset),at(u,depth-.25,grade+offset));
+        assert.deepEqual([...new Set(hits.map(h=>h.object.material.name))],[material.name],`side ${side} at ${u}, height ${offset}`);
+      }
+    }
+    for(const u of [-30,-22.5,0,22.5,30]){
+      const p=at(u,33.55,0),grade=ground(p.x,p.z);
+      const hits=sightline(scene,at(u,34,grade+.015),at(u,33.55,grade+.015));
+      assert.equal(hits[0]?.object.material,materials.trim,`column ${u} on side ${side}`);
+      assert.ok(blocked(p.x,p.z),`collision for column ${u} on side ${side}`);
+    }
+  }
+  let last;
+  for(let d=32.22;d>=24.55;d-=.15){
+    const p=point(4.0,d,0),h=landings.heightAt(p.x,p.z);
+    const hits=sightline(scene,point(4.0,d,h+.29),point(4.0,d,h-.08));
+    if(d<30.62){
+      const hit=hits[0];
+      assert.ok(hit && [materials.threshold,materials.atriumTile].includes(hit.object.material),`floor at ${d}`);
+      const trim=hit.object.material===materials.threshold ? .012 : 0;
+      assert.ok(Math.abs(hit.point.y-h-trim)<.001);
+    }
+    if(last!==undefined)assert.ok(Math.abs(last-h)<.035,`entrance floor at ${d}`);
+    last=h;
+  }
+});
+
+test('steep foundations retain the surveyed surface when terrain switches to distant detail', () => {
+  const cases=[
+    ['Anheuser-Busch Hall',-559.84,-171.92],['Umrath Hall',-350.28,12.05],['Knight Hall',-384.08,-207.31],
+    ["Ann W. Olin Women's Building",-210.4,-177.77],['Mallinckrodt Student Center',-308.63,38.19],
+  ];
+  for(const [name,x,z] of cases){
+    const g=campus.terrain,scene=new Scene();
+    const tile={...g,x:g.x+8*Math.floor((x-g.x)/8)-32,z:g.z+8*Math.floor((z-g.z)/8)-32,w:37,h:37};
+    const update=buildTerrain(scene,materials,{terrain:tile,buildings:[building(name)]},[],{flights:[]});
+    const counts=[];
+    for(const camera of [{x,z},{x:x+600,z:z+600}]){
+      update(camera);
+      const hits=sightline(scene,new Vector3(x,ground(x,z)+4,z),new Vector3(x,ground(x,z)-4,z));
+      assert.ok(hits.length && Math.abs(hits[0].point.y-ground(x,z))<.001,name);
+      counts.push(scene.children[0].geometry.index.count);
+    }
+    assert.ok(counts[1]<counts[0],name);
+  }
+});
+
+test('Olin’s bicycle court blocks at the brick walls and leaves every mapped opening passable', () => {
+  const landscape=JSON.parse(asset('landscape.json')),blocked=walkingCollision({...campus,landscape});
+  const brick=landscape.olinWalls.filter(w=>w.kind==='brick');
+  assert.equal(brick.length,7);
+  for(let i=0;i<brick.length;i++){
+    const p=brick[i].p;
+    const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    assert.ok(blocked(...mid(p[0],p[1])));
+    const gap=mid(p.at(-1),brick[(i+1)%brick.length].p[0]);
+    assert.equal(blocked(...gap),false,`opening ${i+1}`);
+  }
+});
 
 test('the Givens studio pitches meet at one level ridge from end to end', () => {
   const {facets} = building('Givens Hall');

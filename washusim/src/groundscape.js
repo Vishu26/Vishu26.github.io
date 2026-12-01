@@ -230,8 +230,42 @@ export async function landscapeMaterial(m, tx, data, snow) {
   m.terrain = mat;
   return { wet, dormant };
 }
-// The low-resolution interiors keep every boundary sample so adjacent tiles always meet.
-function distantTerrain(grid, i, j, w, h) {
+// Retain the survey triangles at foundations where an eight-metre approximation
+// would visibly move the ground up a wall or down past an entrance.
+function foundationCells({terrain:g, buildings=[]}) {
+  const cols=Math.ceil((g.w-1)/4), rows=Math.ceil((g.h-1)/4), size=4*g.step;
+  const marked=new Uint8Array(cols*rows);
+  function mark(x,z) {
+    const col=Math.floor((x-g.x)/size), row=Math.floor((z-g.z)/size);
+    if(col>=0 && row>=0 && col<cols && row<rows) marked[row*cols+col]=1;
+  }
+  for(const building of buildings) for(const part of [building,...(building.lower||[])]) {
+    for(const ring of [part.p,...(part.holes||[])]) for(let k=0;k<ring.length;k++){
+      const a=ring[k],b=ring[(k+1)%ring.length];
+      const steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/g.step));
+      for(let n=0;n<=steps;n++){
+        const x=a[0]+(b[0]-a[0])*n/steps,z=a[1]+(b[1]-a[1])*n/steps;
+        for(const dx of [-g.step,g.step]) for(const dz of [-g.step,g.step]) mark(x+dx,z+dz);
+      }
+    }
+  }
+  for(let k=0;k<marked.length;k++){
+    if(!marked[k])continue;
+    const i=k%cols*4,j=Math.floor(k/cols)*4,w=Math.min(4,g.w-1-i),h=Math.min(4,g.h-1-j);
+    const elevation=(u,v)=>ground(g.x+(i+u)*g.step,g.z+(j+v)*g.step);
+    const nw=elevation(0,0),ne=elevation(w,0),sw=elevation(0,h),se=elevation(w,h);
+    let error=0;
+    for(let v=0;v<=h;v++) for(let u=0;u<=w;u++){
+      const x=u/w,z=v/h;
+      const coarse=x+z<=1 ? nw+x*(ne-nw)+z*(sw-nw) : se+(1-x)*(sw-se)+(1-z)*(ne-se);
+      error=Math.max(error,Math.abs(coarse-elevation(u,v)));
+    }
+    marked[k]=error>.08;
+  }
+  return (i,j)=>i>=0 && j>=0 && i<g.w-1 && j<g.h-1 && !!marked[Math.floor(j/4)*cols+Math.floor(i/4)];
+}
+// Both tile boundaries and transitions to a finer cell share every edge vertex.
+function distantTerrain(grid, i, j, w, h, refined) {
   const coords = [],
     uvs = [],
     faces = [],
@@ -257,10 +291,17 @@ function distantTerrain(grid, i, j, w, h) {
       const e = Math.min(u + 4, w),
         f = Math.min(v + 4, h),
         ring = [];
-      edge(ring, u, v, u, f, u === 0);
-      edge(ring, u, f, e, f, f === h);
-      edge(ring, e, f, e, v, e === w);
-      edge(ring, e, v, u, v, v === 0);
+      if(refined(i+u,j+v)){
+        for(let y=v;y<f;y++) for(let x=u;x<e;x++){
+          const nw=vertex(x,y),ne=vertex(x+1,y),sw=vertex(x,y+1),se=vertex(x+1,y+1);
+          faces.push(nw,sw,ne,sw,se,ne);
+        }
+        continue;
+      }
+      edge(ring, u, v, u, f, u === 0 || refined(i+u-4,j+v));
+      edge(ring, u, f, e, f, f === h || refined(i+u,j+f));
+      edge(ring, e, f, e, v, e === w || refined(i+e,j+v));
+      edge(ring, e, v, u, v, v === 0 || refined(i+u,j+v-4));
       if (ring.length === 4) {
         faces.push(ring[0], ring[1], ring[3], ring[1], ring[2], ring[3]);
       } else {
@@ -278,6 +319,7 @@ function distantTerrain(grid, i, j, w, h) {
 }
 export function terrain(scene, m, data, courts=[], stairs=stairLayout(data)) {
   const grid = data.terrain,
+    refined = foundationCells(data),
     stride = 64,
     tiles = [];
   for (let j = 0; j < grid.h - 1; j += stride)
@@ -299,7 +341,7 @@ export function terrain(scene, m, data, courts=[], stairs=stairLayout(data)) {
         uv.setXY(k, px / 3.8, pz / 3.8);
       }
       g.computeVertexNormals();
-      const low = distantTerrain(grid, i, j, w, h),
+      const low = distantTerrain(grid, i, j, w, h, refined),
         tile = new T.Mesh(low, m.terrain);
       if(stairs.flights.some(({bounds:b})=>b[0]<x+w*grid.step&&b[2]>x&&b[1]<z+h*grid.step&&b[3]>z)){
         stairs.trimGeometry(g);stairs.trimGeometry(low);
@@ -367,6 +409,7 @@ export function groundDetails(scene, m, data, stairs=stairLayout(data),bus=null)
   const terrace=data.landscape?.terrace;
   const terraceBounds=terrace && new T.Box2().setFromPoints(terrace.p.map(([x,z])=>new T.Vector2(x,z)));
   const surf = new Surfaces();
+  buildSeatWalls(surf,m,data.landscape?.olinWalls||[]);
   buildBowles(surf,m,stairs.rows,stairs.planters);
   const lopata = data.buildings.find(b=>b.name==="Lopata Hall");
   for (const f of stairs.flights) {
@@ -539,3 +582,4 @@ export function groundDetails(scene, m, data, stairs=stairLayout(data),bus=null)
   walkHeight.stairs=stairs;
   return walkHeight;
 }
+import {buildSeatWalls} from './seat-walls.js';

@@ -19,6 +19,7 @@ import {
   wallRing,
 } from "./geometry.js";
 import { addLandmarks } from "./landmarks.js";
+import { seatWallBarriers } from "./seat-walls.js";
 import { buildings } from "./architecture.js";
 import { stairLayout } from './stairways.js';
 import { arcadePiers, inArcadePier } from './quad-arcade.js';
@@ -378,18 +379,16 @@ export function buildCampus(scene, data, m, tx, multiDraw=false) {
   };
 }
 export function walkingCollision(data) {
-  const obstacles = data.buildings.filter(b=>!isBeaumont(b)).map((b) => ({
-    ...b,
-    lower:b.lower?.map(g=>({p:wallRing(g.p),holes:g.holes?.map(wallRing)})),
-    bounds: [
-      Math.min(...b.p.map((p) => p[0])),
-      Math.min(...b.p.map((p) => p[1])),
-      Math.max(...b.p.map((p) => p[0])),
-      Math.max(...b.p.map((p) => p[1])),
-    ],
-  }));
   const buildingsBySite=new SiteGrid(),piersBySite=new SiteGrid();
-  for(const b of obstacles){b.shells=b.lower||[b];buildingsBySite.add(b,...b.bounds);}
+  for(const b of data.buildings){
+    if(isBeaumont(b))continue;
+    const shells=b.lower?.map(g=>({p:wallRing(g.p),holes:g.holes?.map(wallRing)}))||[b];
+    if(!shells.length)continue;
+    // Porches can project past the surveyed roof outline.
+    const points=shells.flatMap(g=>g.p),xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+    const bounds=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
+    buildingsBySite.add({bounds,shells},...bounds);
+  }
   if(data.buildings.some(b=>b.arcade))for(const [a,b] of arcadePiers)
     piersBySite.add(true,Math.min(a[0],b[0])-.42,Math.min(a[2],b[2])-.42,Math.max(a[0],b[0])+.42,Math.max(a[2],b[2])+.42);
   const outdoor=new SiteGrid();
@@ -398,6 +397,7 @@ export function walkingCollision(data) {
     outdoor.add({x,z,dx:ex-x,dz:ez-z,r2:r*r},Math.min(x,ex)-r,Math.min(z,ez)-r,Math.max(x,ex)+r,Math.max(z,ez)+r);
   }
   skinkerObstacles(addObstacle);
+  seatWallBarriers(data.landscape?.olinWalls||[],addObstacle);
   if(data.buildings.some(isBeaumont))beaumontStage().barriers(addObstacle);
   for(const [x,z] of parksideShadeTables)addObstacle(x,z,x,z,.54);
   streetBarriers(data.landscape?.streetSites||[],addObstacle);

@@ -5,12 +5,16 @@ import {
   solid,
   roof,
   planarUV,
+  localGround,
+  landmarkFrame,
+  footingLevel,
   ground,
   bake,
   Surfaces,
 } from "./geometry.js";
 import { wallFace, windowBay, casing, doorway, panel as surfacePanel } from "./openings.js";
 import { openingGrade, entranceLandings } from './elevations.js';
+import { buildOlinLibrary } from './olin-library.js';
 import { towerFlags } from './flags.js';
 const HALF = Math.PI / 2;
 function groupAt(parent, x, z, yaw) {
@@ -19,10 +23,6 @@ function groupAt(parent, x, z, yaw) {
   g.rotation.y = yaw;
   parent.add(g);
   return g;
-}
-function panel(p, mat, x, y, z, w, h, back = false) {
-  const mesh = solid(p, new T.PlaneGeometry(w, h), mat, x, y, z);
-  mesh.rotation.y = back ? Math.PI : 0;
 }
 function merlons(p, m, x, y, z, count, step, side = false) {
   for (let i = 0; i < count; i++) {
@@ -98,10 +98,11 @@ function towerShield(p,m,y,z,sign,width,height) {
   const shield=solid(p,planarUV(g,2.8),m,0,y,z);
   if(sign<0)shield.rotation.y=Math.PI;
 }
-function turret(p, m, x, z, h, r) {
-  const shaft=column(p, m.campusStone, x, h / 2, z, r, r * 1.04, h, 8);
+function turret(p, m, x, z, h, r, grade) {
+  const bottom=Math.min(0,footingLevel(grade,x,z,2.1*r,2.1*r));
+  const shaft=column(p,m.campusStone,x,(h+bottom)/2,z,r,r*1.04,h-bottom,8);
   const uv=shaft.geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2*Math.PI*r/3.3,uv.getY(i)*h/3.3);
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2*Math.PI*r/3.3,uv.getY(i)*(h-bottom)/3.3);
   for (let i = 0; i < 8; i += 2) {
     const a = (i * Math.PI) / 4;
     const q = block(
@@ -152,6 +153,7 @@ function turret(p, m, x, z, h, r) {
 }
 function brookings(root, m) {
   const p = groupAt(root, 81.4, -2.2, 1.445);
+  const grade=localGround(p);
   const carvings=new Surfaces();
   for (const x of [-5.25, 5.25])
     block(p, m.stone, x, -1.68, 0, 2.8, 3.36, 15, 3.5);
@@ -191,7 +193,11 @@ function brookings(root, m) {
     towerShield(p,m.dressedStone,16.64,face+sign*.57,sign,.65,.78);
     for (const k of [-1, 1])
       column(p, m.trim, k * 1.18, 18.75, face, 0.03, 0.17, 1.2, 5);
-    for (const sx of [-1, 1]) turret(p, m, sx * 6.72, sign * 7.12, 20.2, 1.72);
+    for (const sx of [-1, 1]) {
+      turret(p,m,sx*6.72,sign*7.12,20.2,1.72,grade);
+      const x=sx*4.44,bottom=footingLevel(grade,x,face,1.13,.74);
+      if(bottom<.22)block(p,m.dressedStone,x,(bottom+.22)/2,face,1.13,.22-bottom,.74,2.5);
+    }
   }
   // The stone vault is divided into bays. Its ribs continue down the side walls to short capitals.
   for(const z of [-5.1,-1.7,1.7,5.1]){
@@ -217,16 +223,15 @@ function brookings(root, m) {
 // Landmark meshes are built in local metres. Sample the same world-space walking
 // surface as the player before cutting their openings and placing their landings.
 function landmarkEntry(group,frame,m,opening,landings,aprons){
-  group.updateWorldMatrix(true,false);
-  const v=new T.Vector3(), origin=group.getWorldPosition(new T.Vector3()).y;
-  const world=(u,y,d=0)=>v.fromArray(frame(u,y-origin,d)).applyMatrix4(group.matrixWorld).toArray();
+  const world=landmarkFrame(group,frame), origin=group.matrixWorld.elements[13];
   const y=openingGrade(world,opening.l,opening.r,landings.surface)+.022;
   landings.add(aprons,world,m,{...opening,y});
   return {...opening,y:y-origin,t:opening.t+y-origin};
 }
 function chapel(root,m,landings,aprons) {
   const p = groupAt(root, -251.45, -26.3, 1.445);
-  block(p, m.stone, 0, 5.3, 0, 15.4, 10.6, 37.7, 3.5);
+  const grade=localGround(p), bottom=Math.min(0,footingLevel(grade,0,0,15.4,38.6));
+  block(p,m.stone,0,(10.6+bottom)/2,0,15.4,10.6-bottom,37.7,3.5);
   const detail=new Surfaces();
   const ridge = new T.Group();
   ridge.rotation.y = HALF;
@@ -251,7 +256,7 @@ function chapel(root,m,landings,aprons) {
       z - 0.22,
     );
     for (const x of [-7.45, 7.45]) {
-      turret(p, m, x, z, 15.65, 0.92);
+      turret(p,m,x,z,15.65,.92,grade);
       column(p, m.trim, x, 17.1, z, 0, 0.81, 2.75, 6);
     }
     const front=(u,y,d)=>[u*s,y,z+s*(.25+d)];
@@ -268,7 +273,7 @@ function chapel(root,m,landings,aprons) {
     }
     const width=8.0, spring=10.38, rise=2.86, r=width/2;
     const arch=x=>archHeight(x,r,spring,rise);
-    wallFace(detail,face,m.campusStone,9.4,0,13.4,[west?opening:door,{l:.7,r:8.7,y:3.87,t:13.35}]);
+    wallFace(detail,face,m.campusStone,9.4,bottom,13.4,[west?opening:door,{l:.7,r:8.7,y:3.87,t:13.35}]);
     doorway(detail,portal,m,door);
     for(let i=0;i<32;i++){const l=-r+width*i/32,e=-r+width*(i+1)/32,a=arch(l),b=arch(e);
       detail.quad(m.chapelGlass,front(l,3.87,-.22),front(e,3.87,-.22),front(e,b,-.22),front(l,a,-.22));
@@ -286,7 +291,8 @@ function chapel(root,m,landings,aprons) {
   }
   for (const side of [-1, 1])
     for (let z = -14; z < 18; z += 5.6) {
-      block(p, m.trim, side * 7.94, 4.92, z, 0.74, 9.85, 0.7);
+      const foot=Math.min(0,footingLevel(grade,side*7.94,z,.74,.70));
+      block(p,m.trim,side*7.94,(9.85+foot)/2,z,.74,9.85-foot,.70);
       const sideWindow = new T.Group();
       sideWindow.position.set(side * 7.74, 2.1, z + 2.65);
       sideWindow.rotation.y = side * HALF;
@@ -307,92 +313,12 @@ function chapel(root,m,landings,aprons) {
   for(const z of [4.16,18.71])detail.tri(m.campusStone,[7.31,3.58,z],[12.63,3.58,z],[7.31,4.31,z]);
   detail.finish(p);
 }
-function library(root,m,landings,aprons) {
-  const entries=new Surfaces();
-  const p = groupAt(root, -150.4, -64.8, -0.124);
-  // The upper screen extends beyond the glazed ground floor. The main doors sit back under the south porch.
-  block(p, m.plinth, 0, -0.92, 0, 61.1, 1.78, 62, 3.5);
-  block(p, m.curb, 0, 3.52, 0, 70.5, 0.3, 70.7);
-  block(p, m.libraryGlass, 0, 5.02, 0, 65.9, 2.75, 66.2, 2.7);
-  block(p, m.glass, 0, 9.7, 0, 66, 6.62, 66.4);
-  block(p, m.cream, 0, 13.18, 0, 70.6, 0.48, 70.8);
-  block(p, m.atriumTile, 4.04, -0.037, 28.0, 6.2, 0.055, 7.68, 2.2);
-  block(p, m.interior, 4.04, 1.63, 24.17, 6.2, 3.24, .13);
-  block(p, m.wood, 2.43, .69, 25.22, 2.63, 1.38, .67);
-  block(p, m.plinth, 2.43, 1.39, 25.22, 2.73, .075, .75);
-  for(const side of [1.0,7.07])
-    block(p,m.interior,side,1.69,26.46,.10,3.34,4.54);
-  for(const depth of [25.1,27.25])
-    block(p,m.ceilingLight,4.04,3.32,depth,2.05,.043,.20);
-  function entrance(side,center,depth,open=false) {
-    const co=Math.cos(side*HALF),sn=Math.sin(side*HALF);
-    const at=(u,y,d)=>[co*(u+center)+sn*(depth+d),y,-sn*(u+center)+co*(depth+d)];
-    const opening={l:-1.64,r:1.64,y:.025,t:2.79,wood:false,open,clear:side===0};
-    const door=(side===0&&!open)?opening:landmarkEntry(p,at,m,opening,landings,aprons);
-    doorway(entries,at,m,door);
-    if(!open)casing(entries,at,m.enamel,-1.82,1.82,2.85,2.95,.14,-.09);
-    if(side!==0){
-      const back=(side===1?30.55:31)-depth,top=Math.max(3.38,door.t+.12);
-      for(const u of [-1.69,1.69]){
-        entries.quad(m.libraryGlass,at(u,door.y,back),at(u,door.y,0),at(u,top,0),at(u,top,back));
-        surfacePanel(entries,at,m.frame,u-.029,u+.029,door.y,top,0);
-      }
-      surfacePanel(entries,at,m.enamel,-1.72,1.72,door.t+.04,top,.02);
-      entries.quad(m.curb,at(-1.72,top,back),at(1.72,top,back),at(1.72,top,.06),at(-1.72,top,.06));
-    }
-  }
-  for (let s = 0; s < 4; s++) {
-    const face = new T.Group();
-    face.rotation.y = s * HALF;
-    p.add(face);
-    if (s === 0) {
-      panel(face, m.libraryName, 0, 9.7, 35.22, 10.7, 6.48);
-      entrance(s,4.04,28.65);entrance(s,4.04,30.66,true);
-      block(face,m.ceilingLight,4.04,3.32,29.9,1.12,.045,.29);
-    }
-    if (s === 1) entrance(s,-26.87,34.77);
-    if (s === 2) {
-      entrance(s,-3.7,32.98);
-      entrance(s,-23.33,33.0);
-    }
-    const depth=(s%2===0?31:30.55)+.027;
-    const span=s%2===0?30.55:31;
-    const gaps=s===0?[[.94,7.14]]:s===1?[[-28.56,-25.18]]:s===2?[[-25.02,-21.64],[-5.39,-2.01]]:[];
-    let edge=-span;
-    for(const [left,right] of [...gaps,[span,span]]){
-      const width=left-edge;
-      if(width>.01){
-        block(face,m.libraryGlass,(edge+left)/2,1.47,depth-.077,width,3.86,.10,2.7);
-        for(const y of [.86,2.31])block(face,m.enamel,(edge+left)/2,y,depth+.025,width,.047,.052);
-      }
-      edge=right;
-    }
-    for(let x=-28.8;x<30;x+=2.85){if(s===0&&Math.abs(x-4.04)<3.1||s===1&&Math.abs(x+26.9)<2||s===2&&Math.min(Math.abs(x+3.7),Math.abs(x+23.3))<2)continue;
-      block(face,m.frame,x,1.66,depth,.055,3.33,.075);}
-    for (let x = -30; x <= 30; x += 7.5) {
-      block(face, m.trim, x, 1.7, 33.55, 0.62, 3.4, 0.72);
-      if (!gaps.some(([left,right])=>left-.08<x&&x<right+.08))
-        block(face, m.metal, x, 1.7, 31.08, 0.12, 3.4, 0.14);
-    }
-    for (let x = -33.5; x <= 34; x += 1.7)
-      if (s !== 0 || Math.abs(x) > 5.2)
-        block(face, m.cream, x, 9.74, 34.7, 0.37, 6.5, 0.86);
-    for (let y = 6.62; y < 13; y += 1.28)
-      block(face, m.trim, 0, y, 34.75, 68, 0.22, 0.81);
-    for (const y of [3.9, 5.12, 6.35])
-      block(face, m.enamel, 0, y, 33.19, 66.1, 0.13, 0.14);
-  }
-  entries.finish(p);
-  column(p, m.glass, 0, 15.0, 0, 11.3, 11.2, 3.5, 8);
-  column(p, m.trim, 0, 16.86, 0, 12.4, 12.7, 0.48, 8);
-  column(p, m.slate, 0, 17.65, 0, 0.5, 12.44, 1.2, 8);
-}
 export function addLandmarks(scene,m,data,landings=entranceLandings()) {
   const root = new T.Group();
   const aprons=new Surfaces();
   const mounts=brookings(root,m);
   chapel(root,m,landings,aprons);
-  library(root,m,landings,aprons);
+  buildOlinLibrary(groupAt(root,-150.4,-64.8,-.124),m,landings,aprons);
   aprons.finish(scene);
   bake(root, scene);
   return towerFlags(scene,mounts);

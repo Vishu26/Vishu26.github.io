@@ -34,6 +34,12 @@ def mallinckrodt_sites(ways, coords):
         'planters': [points(i) for i in range(914012798, 914012804)],
     }
 
+def olin_walls(ways, coords):
+    # Keep the individual breaks into the bicycle court on the library's south side.
+    return [dict(kind='retaining' if way==696812071 else 'brick',
+                 p=[[round(x,2),round(z,2)] for x,z in coords(ways[str(way)])])
+            for way in [696812071,*range(696812080,696812087)]]
+
 
 def street_sites(osm, campus):
     extent=box(*campus['bounds'])
@@ -293,7 +299,7 @@ def build(osm, zones, campus):
                 if placed:break
     return dict(areas=areas,fixtures=fixtures,streetSites=street_sites(osm,campus),bicycles=parked_bicycles(campus,roofs),canopies=roofs,plantings=plantings,fences=fences,
                 lamps=lamps,tactile=tactile,clocktower=clocktower,terrace=terrace,
-                mallinckrodt=mallinckrodt_sites(ways,coords))
+                mallinckrodt=mallinckrodt_sites(ways,coords),olinWalls=olin_walls(ways,coords))
 
 
 if __name__ == '__main__':

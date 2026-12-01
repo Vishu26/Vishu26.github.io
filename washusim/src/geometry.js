@@ -241,6 +241,29 @@ export function block(parent, mat, x, y, z, w, h, d, scale = 0) {
   const g = new T.BoxGeometry(w, h, d);
   return solid(parent, scale ? planarUV(g, scale) : g, mat, x, y, z);
 }
+// Landmark groups have horizontal local axes and a fixed architectural datum.
+export function localGround(group) {
+  group.updateWorldMatrix(true,false);
+  const point=new T.Vector3();
+  return (x,z)=>{
+    point.set(x,0,z).applyMatrix4(group.matrixWorld);
+    return ground(point.x,point.z)-point.y;
+  };
+}
+export function landmarkFrame(group,frame) {
+  group.updateWorldMatrix(true,false);
+  const point=new T.Vector3(), origin=group.matrixWorld.elements[13];
+  return (u,y,d=0)=>point.fromArray(frame(u,y-origin,d)).applyMatrix4(group.matrixWorld).toArray();
+}
+export function footingLevel(grade,x,z,width,depth){
+  const nx=Math.ceil(width/2),nz=Math.ceil(depth/2);
+  let bottom=Infinity;
+  for(let i=0;i<=nx;i++)for(const side of [-1,1])
+    bottom=Math.min(bottom,grade(x+width*(i/nx-.5),z+side*depth/2));
+  for(let j=0;j<=nz;j++)for(const side of [-1,1])
+    bottom=Math.min(bottom,grade(x+side*width/2,z+depth*(j/nz-.5)));
+  return bottom-.24;
+}
 export function column(parent, mat, x, y, z, rt, rb, h, sides = 8) {
   return solid(parent, new T.CylinderGeometry(rt, rb, h, sides), mat, x, y, z);
 }
