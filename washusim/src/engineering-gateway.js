@@ -193,35 +193,6 @@ export function engineeringVestibules(s,m,b,plaque,landings){
   }
 }
 
-export function jubelTower(s,m){
-  // Narrow glazing rises up the masonry stair tower next to the park entrance.
-  const o=[216.67,-49.33],c=Math.cos(.124),a=Math.sin(.124);
-  const tower=(u,h,v)=>[o[0]+c*u-a*v,h,o[1]+a*u+c*v];
-  const facing=(u,h,d)=>tower(-2.16+u,h,1.024+d),center=facing(0,0,0);
-  const foot=ground(center[0],center[2])+.24;
-  casing(s,facing,m.dressedStone,-1.46,1.46,foot,15.24,.105,.015);
-  panel(s,facing,m.doorGlass,-1.24,1.24,foot+.16,15.02,.111);
-  for(const u of [-1.24,-.416,.416,1.24])casing(s,facing,m.enamel,u-.048,u+.048,foot+.16,15.04,.245,.108);
-  for(let h=foot+3.25;h<15;h+=3.70){
-    casing(s,facing,m.dressedStone,-1.25,1.25,h-.30,h+.03,.198,.116);
-    for(let u=-1.2;u<1.24;u+=.104)casing(s,facing,m.enamel,u,u+.022,h-.28,h+.005,.209,.196);
-    casing(s,facing,m.enamel,-1.24,1.24,h-1.58,h-1.52,.185,.108);
-  }
-  // Two rows of exhaust fans break the flat roof deck over the laboratory wing.
-  for(const u of [15.6,43.2]){
-    const row=(w,y,d)=>tower(u+w,y,-.5+d);
-    casing(s,row,m.flashing,-1,1,14.57,15.09,2.95,-2.95);
-    for(const v of [-2,0,2]){
-      s.tube(m.rail,row(0,15.085,v),row(0,15.42,v),.62,14);
-      const hub=row(0,15.43,v);
-      for(let i=0;i<14;i++){
-        const a=i*Math.PI/7,A=(i+1)*Math.PI/7;
-        s.tri(m.recess,hub,row(.6*Math.cos(a),15.42,v+.6*Math.sin(a)),row(.6*Math.cos(A),15.42,v+.6*Math.sin(A)));
-      }
-    }
-  }
-}
-
 export function engineeringCanopy(s,m,landings){
   // The projecting fascia spans both the garden entrance and its neighboring window bays.
   const c=Math.cos(.124),a=Math.sin(.124),u0=-15.85,v0=66.22;

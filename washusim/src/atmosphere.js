@@ -132,7 +132,7 @@ function precipitation(scene) {
   };
 }
 
-export function atmosphere(scene, skyTexture, lamps) {
+export function atmosphere(scene, skyTexture, lamps, data) {
   const uniforms = {
     photo: { value: skyTexture },
     sun: { value: new T.Vector3() },
@@ -180,6 +180,7 @@ export function atmosphere(scene, skyTexture, lamps) {
         scene,
         lamps,
         materials,
+        data,
       );
       shadowMap = renderer.shadowMap;
       shadowMap.needsUpdate = true;
@@ -242,6 +243,7 @@ export function atmosphere(scene, skyTexture, lamps) {
       );
       trees.season(month);
       materials.surface.dormant.value=month>=11||month<=3?1:0;
+      materials.reflections.parkInLeaf.value=1-materials.surface.dormant.value;
       m.borderPlants.color.set(month>=11||month<=3?0xb5a07a:0x789168);
       particles.update(report, day);
       renderer.toneMappingExposure = 1.06 + day * 0.01;

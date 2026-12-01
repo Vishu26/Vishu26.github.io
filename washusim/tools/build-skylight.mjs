@@ -1,24 +1,12 @@
 // Run with Node from any directory. Bake diffuse skylight against the same
 // building shells, recessed entries, bridges and landmark geometry used in play.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { MeshBasicMaterial, Scene } from '../vendor/three.module.min.js';
-import { buildings } from '../src/architecture.js';
-import { addLandmarks } from '../src/landmarks.js';
-import { setTerrain, ground } from '../src/geometry.js';
+import { ground } from '../src/geometry.js';
 import { skyGrid as grid } from '../src/skylight.js';
+import { asset, lightScene, transparent } from './light-scene.mjs';
 
-const asset = name => new URL('../assets/' + name, import.meta.url);
-const campus = JSON.parse(readFileSync(asset('campus.json')));
-campus.landscape = JSON.parse(readFileSync(asset('landscape.json')));
-const terrain = readFileSync(asset('terrain.bin')), roofs = readFileSync(asset('roofs.bin'));
-setTerrain({...campus.terrain, cm: new Int16Array(terrain.buffer, terrain.byteOffset, terrain.length/2)});
-campus.roofBuffer = roofs.buffer.slice(roofs.byteOffset, roofs.byteOffset + roofs.length);
-const scene = new Scene();
-const materials = new Proxy({}, {get: (cache, name) => cache[name] ??= new MeshBasicMaterial({name})});
-buildings(scene, campus, materials);
-addLandmarks(scene, materials, campus);
-const transparent = new Set(['entryGlazing', 'curtainGlass', 'jubelGlass', 'fritGlass', 'fence', 'usFlag', 'campusFlag']);
+const {scene}=lightScene();
 const triangles = [];
 scene.traverseVisible(object => {
   if (!object.isMesh || transparent.has(object.material.name)) return;

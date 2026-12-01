@@ -10,7 +10,8 @@ import { buildSeverTower, buildQuadVault, quadVault, severTower } from './hillto
 import { arcadeBack, arcadeCeiling, arcadeEdge, arcadeUpper, buildArcade } from './quad-arcade.js';
 import { cupplesOriel, cupplesPortal } from './quad-stonework.js';
 import { givensRooflights, roofEdge } from './rooflines.js';
-import { gatewayFace, greenGateway, engineeringVestibules, jubelTower, jubelBridge, engineeringCanopy } from './engineering-gateway.js';
+import { gatewayFace, greenGateway, engineeringVestibules, jubelBridge, engineeringCanopy } from './engineering-gateway.js';
+import { jubelWall, jubelExterior } from './jubel-hall.js';
 import { buildBeaumont, isBeaumont } from './beaumont.js';
 import { mallinckrodtFace } from './mallinckrodt.js';
 
@@ -185,6 +186,7 @@ function facade(s,b,ring,hole,base,top,style,m,footing,seq,stone,assigned,detail
     const roofLimit=(l,r)=>Math.min(...roof.filter(p=>p.r>l&&p.l<r).map(p=>Math.min(p.y(Math.max(p.l,l)),p.y(Math.min(p.r,r)))));
     const high=Math.max(...roof.map(p=>Math.max(p.y(p.l),p.y(p.r))));
     if(high<=bottom)continue;
+    if(b.name==='Jubel Hall' && !cut && jubelWall(s,m,frame,roof,bottom))continue;
     if(style==='outbuilding'){
       outbuildingFace(s,details(a,end).near,frame,b,m,stone,roof,bottom);
       continue;
@@ -211,12 +213,11 @@ function facade(s,b,ring,hole,base,top,style,m,footing,seq,stone,assigned,detail
       const foot=Math.min(base,...openings.map(o=>o.y),openingGrade(at,len*.5,len*.5));
       curtainWall(s,tile.near,at,m,len,bottom,foot,roof,openings,finish);
     }else if(!mallinckrodt){
-      const labBay=b.name==='Jubel Hall'&&len>5.5&&len<6.35;
-      const repeat=labBay?6.7:style==='garage'?4.8:modern?3.95:3.65;
+      const repeat=style==='garage'?4.8:modern?3.95:3.65;
       const bays=Math.max(1,Math.round(len/repeat)),span=len/bays;
       const conflicts=o=>openings.some(d=>d.door&&o.l<d.r+.19&&o.r>d.l-.19&&o.y<d.t+(d.pediment?.62:.16)&&o.t>d.y-.13);
       for(let j=0;j<bays&&(!cut||galleryBack)&&!['steel','limestone'].includes(finish);j++){
-        const u=span*(j+.5),w=Math.min(span-.22,span*(labBay?.86:retail?.77:style==='museum'?.43:style==='garage'?.85:modern?.7:.56));
+        const u=span*(j+.5),w=Math.min(span-.22,span*(retail?.77:style==='museum'?.43:style==='garage'?.85:modern?.7:.56));
         if(w<.70)continue;
         const l=u-w/2,r=u+w/2,grade=openingGrade(at,l,r),cap=roofLimit(l,r);
         if(lower&&bottom<base-1){
@@ -610,7 +611,7 @@ export function buildings(scene, data, m, multiDraw=false, plaque=()=>{},landing
             ),
           ));
     const wallMat =
-      b.name==='Green Hall'||b.name==='McKelvey Hall'||b.name==='Jubel Hall'?m.engineeringStone:
+      b.name==='Jubel Hall'?m.jubelStone:b.name==='Green Hall'||b.name==='McKelvey Hall'?m.engineeringStone:
       style === "museum" || style === "atelier"
         ? m.ashlar
         : style === "collegiate"
@@ -641,7 +642,7 @@ export function buildings(scene, data, m, multiDraw=false, plaque=()=>{},landing
       }
       if(b.name==='Green Hall')greenGateway(s,m);
       if(b.entryBays)engineeringVestibules(s,m,b,plaque,landings);
-      if(b.name==='Jubel Hall')jubelTower(s,m);
+      if(b.name==='Jubel Hall')jubelExterior(s,details(b.p[0],b.p[0]).near,m);
       if(b.name==='January Hall')buildQuadVault(s,m,quadVault('january'),lowerTop);
       if(b.name==='Busch Hall'){const link=quadVault('busch');buildQuadVault(s,m,link,link.ceiling+.18,true);}
       if(b.name==='Lopata Hall'){gallery(s,m,b,b.galleryFloor,lowerTop+.28);headers(s,b,m,lowerTop);}

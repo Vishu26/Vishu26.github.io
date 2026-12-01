@@ -11,7 +11,7 @@ import { garageSites, garageEntrances, buildGarage } from "./garage.js";
 import { chaseView, overheadHeight } from "./chase-camera.js";
 import { approachSpeed, crouchDrop, followAngle, jumpMotion, standingHeight, travelPace } from "./motion.js";
 import { frameScale } from "./frame-scale.js";
-import { applySkylight, loadSkylight } from "./skylight.js";
+import { applySkylight, loadSkylight, streamJubelDaylight } from "./skylight.js";
 import { closeLawn } from "./lawn.js";
 export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNetwork=()=>{}, onChat=()=>{}) {
   const scene = new T.Scene();
@@ -47,9 +47,10 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   scene.environment = tx.sky;
   materials.surface = await landscapeMaterial(m, tx, data, materials.snow,materials.reflections);
   const updateLawn=closeLawn(scene,materials,matchMedia("(pointer: coarse)").matches);
-  const outside = applySkylight(m, skylight);
+  const jubelLight=streamJubelDaylight();
+  const outside = applySkylight(m, skylight, jubelLight);
   const campus = buildCampus(scene, data, m, tx,renderer.extensions.has("WEBGL_multi_draw")),
-    sky = atmosphere(scene, tx.sky, campus.lights);
+    sky = atmosphere(scene, tx.sky, campus.lights, data);
   campus.overhead = overheadHeight(data);
   const sites=garageSites(data), decks=new Map();
   const liftWall=garageEntrances(scene,sites,m);
@@ -80,6 +81,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   function renderView(){
     if(deck){const interior=decks.get(deck.id);interior.follow(player.x,player.z,sunAltitude);renderer.render(interior.scene,camera);return;}
     materials.updatePhotoDetail(camera.position);
+    jubelLight.update(camera.position);
     campus.trees.update(camera.position);campus.updateTerrain(camera.position);campus.updateLamps(camera.position);
     updateLawn(camera.position);
     campus.updateFacades(camera.position);campus.updateFurniture(camera.position);

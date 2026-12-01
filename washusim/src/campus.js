@@ -244,6 +244,21 @@ export async function loadMaterials(renderer) {
   m.engineeringStone=m.campusStone.clone();
   m.engineeringStone.normalScale.set(.35,.35);
   quarriedMasonry(m.campusStone,tx);
+  m.jubelStone=m.campusStone.clone();
+  m.jubelStone.color.set(0xffe3d3);
+  quarriedMasonry(m.jubelStone,tx);
+  m.jubelSpandrel=m.dressedStone.clone();
+  m.jubelSpandrel.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec3 p=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float rib=(dot(p.xz,vec2(.99232,.12368))+dot(p.xz,vec2(-.12368,.99232)))*16.;
+      float grooves=.5+.5*cos(rib*6.2831853);
+      diffuseColor.rgb*=1.-.19*grooves*(1.-smoothstep(.14,.65,fwidth(rib)));`);
+  };
+  m.jubelSpandrel.customProgramCacheKey=()=>'jubel-fluted-limestone';
+  m.labShade=make(0x97a69b,{roughness:.90});
+  m.labWall=make(0x888a7f,{roughness:.89});
+  m.labWallLit=make(0xc3bbb0,{roughness:.89,emissive:0xffdfad,emissiveIntensity:0});
   m.ridgleyFacing=m.campusStone.clone();
   quarriedMasonry(m.ridgleyFacing,tx,tx['ridgley-carvings']);
   m.engineeringSlate=m.slate.clone();
@@ -290,13 +305,13 @@ export async function loadMaterials(renderer) {
   m.doorGlass=make(0x52686a,{roughness:.16,metalness:.48});
   m.entryGlazing=make(0xa4bec0,{roughness:.13,metalness:.24,transparent:true,opacity:.26,depthWrite:false});
   m.entryGlazing.forceSinglePass=true;
-  const reflections={reflectionAtlas:{value:tx["window-reflections"]},reflectionLight:{value:new T.Vector2(1,0)}};
+  const reflections={reflectionAtlas:{value:tx["window-reflections"]},reflectionLight:{value:new T.Vector2(1,0)},parkInLeaf:{value:0}};
   m.towerGlass=m.bay.clone();m.towerGlassLit=m.bayLit.clone();
   for(const glass of [m.towerGlass,m.towerGlassLit])recessedGlass(glass,reflections,{leaded:true});
   for(const glass of [m.bay,m.bayLit,m.office,m.officeLit,m.officeCool]) recessedGlass(glass,reflections);
   m.curtainGlass=make(0x9eafab,{transparent:true,opacity:.23,depthWrite:false,roughness:.17,metalness:.08});
   m.curtainGlass.forceSinglePass=true;
-  m.jubelGlass=m.curtainGlass.clone();m.jubelGlass.color.set(0x7593a4);m.jubelGlass.opacity=.56;
+  m.jubelGlass=m.curtainGlass.clone();m.jubelGlass.color.set(0x849d9a);m.jubelGlass.opacity=.30;
   m.fritGlass=m.curtainGlass.clone();m.fritGlass.opacity=.29;
   m.museumSteel=make(0xd4d3cc,{roughness:.19,metalness:.46});
   m.curtainFrame=make(0x666e6b,{roughness:.42,metalness:.50});

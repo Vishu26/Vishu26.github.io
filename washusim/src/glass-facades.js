@@ -72,7 +72,7 @@ export function curtainWall(s,near,at,m,len,bottom,base,roof,doors,finish){
     if(engineering){
       // Returns, ceiling edges and a warm interior wall give the glass visible depth.
       const start=Math.max(bottom,base);
-      panel(s,at,m.lobbyWall,l,r,start,top-.12,-3.75);
+      panel(s,at,jubel?m.labWall:m.lobbyWall,l,r,start,top-.12,-3.75);
       for(let y=base;y<top-.20;y+=floor){
         if(y<bottom-.05)continue;
         const floorPoint=(u,d)=>{
@@ -81,7 +81,12 @@ export function curtainWall(s,near,at,m,len,bottom,base,roof,doors,finish){
           return p;
         };
         s.quad(m.atriumTile,floorPoint(l,-.018),floorPoint(l,-3.76),floorPoint(r,-3.76),floorPoint(r,-.018));
-        if(y>base+.25)casing(near,at,m.cream,l,r,y-.16,y,-.16,-3.7);
+        if(y>base+.25)casing(near,at,jubel?m.wood:m.cream,l,r,y-.16,y,jubel?-1.58:-.16,-3.7);
+        if(jubel && r-l>.38 && y+3.35<top){
+          panel(near,at,m.labWallLit,l+.15,r-.13,y+.49,y+2.71,-3.67);
+          casing(near,at,m.curtainFrame,l+.12,l+.17,y+.40,y+2.77,-3.60,-3.74);
+          casing(near,at,m.ceilingLight,l+.13,r-.13,y+3.31,y+3.35,-2.48,-2.57);
+        }
       }
     }
   }
@@ -92,6 +97,7 @@ export function curtainWall(s,near,at,m,len,bottom,base,roof,doors,finish){
     if(top>low)casing(near,at,m.curtainFrame,Math.max(0,u-.025),u+.03,low,top,.055,-.16);
     if(engineering&&top>low+.12){
       casing(s,at,jubel?m.dressedStone:m.enamel,Math.max(0,u-.045),u+.053,low+.025,top-(jubel?-.09:.06),jubel?.32:.18,-.025);
+      if(jubel && i%2===1)casing(near,at,m.curtainFrame,u+.21,u+.262,low+.025,top-.08,.14,-.025);
     }
     if(i%4===2 && len>6 && !door)
       casing(s,at,pavilion?m.wood:m.enamel,u-.095,u+.095,Math.max(bottom,base),top-.12,-.88,-1.12);
