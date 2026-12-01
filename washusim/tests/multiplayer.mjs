@@ -67,6 +67,9 @@ test("remote walking and cycling advance every frame between irregular packets, 
   const moving={...standing,z:0,speed:2,facing:0};
   for (const t of [0,.6,1.2]) crowded.receive({...moving,z:-2*t},t);
   assert.ok(Math.abs(crowded.sample(1.78).z + 3.56)<.001);
+  const oneRelay = remoteMotion();
+  for (const t of [0,1.5,3,4.5]) oneRelay.receive({...moving,z:-9*t,speed:9},t);
+  assert.ok(Math.abs(oneRelay.sample(5.95).z + 9*5.95)<.001);
 });
 
 test("public names and poses are bounded before reaching a student model", () => {
@@ -199,6 +202,66 @@ test("a peer that disappears without a leave event expires and can reconnect", a
   assert.equal(statuses.at(-1),"2 online");
 });
 
+test("signed heartbeats preserve the same avatar during a transport handoff and keep stale poses out of chat", async t => {
+  t.mock.timers.enable({apis:["setInterval","Date"],now:1700000000000});
+  const frames=[], sockets=[], handlers={}, actions={}, statuses=[], poses=[], removed=[];
+  function endpoint() {
+    const socket=new EventTarget();
+    socket.readyState=1;
+    socket.bufferedAmount=0;
+    let listening;
+    socket.listening=new Promise(resolve=>{listening=resolve;});
+    socket.send=packet=>{
+      const [op,value]=JSON.parse(packet);
+      if (op==="REQ") { socket.subscription=value; listening(); }
+      if (op==="EVENT") for (const other of sockets) {
+        if (other!==socket && other.subscription) frames.push([other,JSON.stringify(["EVENT",other.subscription,value])]);
+      }
+    };
+    sockets.push(socket);
+    return socket;
+  }
+  function advance(ms) {
+    for (let elapsed=0; elapsed<ms; elapsed+=300) {
+      t.mock.timers.tick(300);
+      for (const [socket,data] of frames.splice(0)) socket.dispatchEvent(new MessageEvent("message",{data}));
+    }
+  }
+  const local=endpoint(), remote=endpoint();
+  const room={
+    makeAction:name=>({onReceive(){},onMessage:fn=>{actions[name]=fn;},send:async()=>{}}),
+    onPeerJoin:fn=>{handlers.join=fn;}, onPeerLeave:fn=>{handlers.leave=fn;}, onError(){},
+    ready:Promise.resolve(), getSelf:async()=>({roomId:"handoff",peerId:"self"}), leave:async()=>{},
+  };
+  const close=joinCampus({
+    getPose:()=>standing, onStatus:s=>statuses.push(s), onPose:id=>poses.push(id), onLeave:id=>removed.push(id),
+  },async()=>({joinRoom:()=>room,getRelaySockets:()=>({local})}));
+  t.after(close);
+  await local.listening;
+  const other=await openCampusRelay({
+    namespace:`washusim/${new URL("../",import.meta.url).href}/handoff/poses-v1`, selfId:"student",
+    getSockets:()=>({remote}), getPose:()=>({...standing,x:null}), isDirect:()=>false, onPose(){}, onLeave(){},
+  });
+  t.after(()=>other.close());
+  advance(12000);
+  assert.equal(statuses.at(-1),"1 online");
+  assert.deepEqual(poses,[]);
+  handlers.join({peerId:"student"});
+  const pose={...standing,chat:1};
+  actions.student(pose,{peerId:"student"});
+  actions.student({...pose,proof:other.proof},{peerId:"student"});
+  assert.deepEqual(poses,["student","student"]);
+  handlers.leave({peerId:"student"});
+  advance(36000);
+  assert.equal(await close.sendChat("Still nearby?"),"alone");
+  assert.deepEqual(statuses.slice(statuses.indexOf("2 online")),["2 online"]);
+  assert.deepEqual(removed,[]);
+  other.close();
+  advance(300);
+  assert.deepEqual(removed,["student"]);
+  assert.equal(statuses.at(-1),"1 online");
+});
+
 test("chat targets nearby active players on the same level and rechecks range on receipt", async t => {
   t.mock.timers.enable({apis:["setInterval","Date"],now:1700000000000});
   const handlers = {}, actions = {}, received = [], sent = [];
@@ -288,7 +351,7 @@ test("isolated sessions exchange encrypted poses over relays, prefer a direct li
   const regular=connect("rtc-a","Rowan"), privateTab=connect("rtc-b","Sage");
   const [a,b]=await Promise.all([regular.open,privateTab.open]);
   t.after(()=>{a.close();b.close();});
-  advance(7200);
+  advance(10800);
   assert.equal(regular.received.at(-1)?.[1].name,"Sage");
   assert.equal(privateTab.received.at(-1)?.[1].name,"Rowan");
   assert.equal(a.identify("rtc-b",b.proof),regular.received.at(-1)[0]);
@@ -312,11 +375,28 @@ test("isolated sessions exchange encrypted poses over relays, prefer a direct li
   const relayed=regular.received.length;
   regular.direct=privateTab.direct=true;
   privateTab.pose.x+=4;
-  advance(2400);
+  advance(6000);
   assert.equal(regular.received.length,relayed);
-  regular.direct=privateTab.direct=false;
-  advance(1200);
+  // A can no longer hear B on WebRTC. B can still hear A and must switch its outbound path.
+  regular.direct=false;
+  advance(6600);
   assert.equal(regular.received.at(-1)[1].x,privateTab.pose.x);
+  assert.equal(b.needsFallback(a.proof[0]),true);
+  assert.equal(a.needsFallback(b.proof[0]),false);
+  privateTab.direct=false;
+  const start=events.length;
+  for (let i=0; i<300; i++) { privateTab.pose.x+=.1; advance(600); }
+  const times=events.slice(start).filter(e=>e.pubkey===b.proof[0]).map(e=>e.created_at);
+  assert.ok(times.length>90);
+  for (const time of times) assert.ok(times.filter(s=>s>=time&&s<time+60).length<60);
+  // A write rejection must leave this socket subscribed to B's updates during the cooldown.
+  const lastWrite=events.findLast(e=>e.pubkey===a.proof[0]);
+  regular.socket.dispatchEvent(new MessageEvent("message",{data:JSON.stringify(["OK",lastWrite.id,false,"rate-limited: too many events"])}));
+  const writes=events.filter(e=>e.pubkey===a.proof[0]).length;
+  privateTab.pose.x+=2;
+  advance(7200);
+  assert.equal(regular.received.at(-1)[1].x,privateTab.pose.x);
+  assert.equal(events.filter(e=>e.pubkey===a.proof[0]).length,writes);
   const oldPose=events.findLast(e=>e.pubkey===b.proof[0] && e.content.includes('"poses"'));
   b.close();
   advance(600);

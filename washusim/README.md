@@ -28,11 +28,11 @@ Open [the simulator](http://127.0.0.1:4173/) in a browser with WebGL enabled. Th
 
 Enter a username on the title screen or use the suggested guest name. Players who press **Play** on the same site join a shared campus and can see each other’s students and nameplates. The HUD counts connected players including you. Returning to the title screen leaves the campus.
 
-Remote students move between network updates using their last reported speed and turn. A lost connection stops their movement, and the avatar and online count update after about 12 seconds without a player update.
+Remote students move between network updates using their last reported speed and turn. Browsers exchange signed presence updates so a stationary player stays visible while a connection recovers. Each browser reports which players it can hear directly so the other players can switch to the relay if a WebRTC connection stalls in one direction. Leaving removes the avatar, and an abrupt disconnect expires after about 12 seconds without a position or presence update.
 
 Press **Enter** or tap **Chat** to talk to players within 25 meters on the same campus or garage level. **Enter** sends and **Esc** returns to walking. Chat uses the existing peer connection or encrypts the message for each nearby recipient on the relay. The last 32 messages stay in the current session and clear when you leave.
 
-The static site uses Trystero and public Nostr relays for introductions. Browsers prefer WebRTC data channels. If a direct connection takes too long or fails, each browser encrypts its player updates for the other players and sends them through the relays as ephemeral messages. Movement updates arrive less frequently over this fallback. The campus supports up to 32 players without a dedicated game server or database.
+The static site uses Trystero and public Nostr relays for introductions. Browsers prefer WebRTC data channels. If a direct connection takes too long or fails, each browser encrypts its player updates for the other players and sends them through the relays as ephemeral messages. Movement updates arrive less frequently over this fallback. The campus is configured for at most 32 players, including you. It runs without a dedicated game server or database.
 
 One tab per browser profile can run the 3D campus. Additional tabs stay on the title photograph. To switch tabs, close the first tab or return to its menu, then press **Play** in the other tab. Browsers that cannot reserve a tab can play solo. Private browsing and separate browser profiles have independent reservations. To test multiplayer, open the same simulator URL on two computers, choose Brookings Hall and press **Play** on each.
 

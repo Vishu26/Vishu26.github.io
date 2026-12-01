@@ -2,6 +2,7 @@
 const appId = `washusim/${new URL("../", import.meta.url).href}`;
 const relays = ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nostr.net"];
 const presenceTimeout = 12000;
+const directTimeout = 4500;
 export const chatRadius = 25;
 const chatPoseAge = 6500;
 async function loadTransport() {
@@ -49,13 +50,13 @@ export function readPose(p) {
 
 export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {}}, load = loadTransport) {
   const peers = new Set(), present = new Map();
-  const directKeys = new Map(), direct = new Set();
+  const directKeys = new Map();
   const started = Date.now();
   let closed = false, room, relay, chat, tick, lastStatus = "", limited = false;
   let chatId = 0, lastChatSent = -Infinity;
   const wirePose = () => ({...getPose(), chat:1});
   function nearby(peer, local, now) {
-    return peer && now-peer.lastSeen < chatPoseAge && inChatRange(local, peer.pose);
+    return peer && now-peer.lastPose < chatPoseAge && inChatRange(local, peer.pose);
   }
   function receiveChat(id, msg) {
     const peer = present.get(id), now = Date.now();
@@ -85,7 +86,7 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
     const relayTargets = [], directSends = [];
     for (const id of nearbyIds) {
       const peerId = present.get(id).directPeer;
-      if (peerId && peers.has(peerId)) {
+      if (peerId && peers.has(peerId) && !relay?.needsFallback(id)) {
         directSends.push(chat.send(msg,{target:peerId}).then(() => true, () => {
           relayTargets.push(id);
           return false;
@@ -144,18 +145,26 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
       let peer = present.get(id);
       const joined = !peer;
       if (joined) {
-        peer = {lastChatAt:-Infinity, lastChatId:0};
+        peer = {avatarId:id, lastChatAt:-Infinity, lastChatId:0};
         present.set(id,peer);
       }
-      peer.lastSeen = Date.now();
+      peer.lastSeen = peer.lastPose = Date.now();
       peer.pose = pose;
       peer.canChat = payload.chat === 1;
-      if (directPeer) peer.directPeer = directPeer;
-      onPose(id, pose);
+      if (directPeer) {
+        peer.directPeer = directPeer;
+        peer.lastDirect = peer.lastPose;
+      }
+      onPose(peer.avatarId, pose);
       if (joined) report();
     }
     function remove(id) {
-      if (present.delete(id)) { limited = false; onLeave(id); report(); }
+      const peer = present.get(id);
+      if (!peer) return;
+      present.delete(id);
+      limited = false;
+      onLeave(peer.avatarId);
+      report();
     }
     action.onReceive(({byteLength}) => byteLength <= 1024);
     action.onMessage((payload, {peerId}) => {
@@ -165,10 +174,14 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
         key = relay.identify(peerId, payload.proof);
         if (key) {
           directKeys.set(peerId,key);
-          remove(peerId);
+          const provisional = present.get(peerId);
+          if (provisional && !present.has(key)) {
+            // Keep the same rendered student when its first signed pose arrives.
+            present.delete(peerId);
+            present.set(key,provisional);
+          } else if (provisional) remove(peerId);
         }
       }
-      if (key) direct.add(key);
       receive(key || peerId, payload, peerId);
     });
     room.onPeerJoin(({peerId}) => {
@@ -183,8 +196,11 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
       peers.delete(peerId);
       const key = directKeys.get(peerId);
       directKeys.delete(peerId);
-      direct.delete(key);
-      remove(key || peerId);
+      // A WebRTC channel can close while the same student is still active on the relay.
+      const peer = key && present.get(key);
+      if (peer && relay) {
+        if (peer.directPeer === peerId) peer.directPeer = null;
+      } else remove(key || peerId);
     });
     room.onError(({code}) => {
       if (code === "peer-connect-failed" || code === "room-full") limited = true;
@@ -196,7 +212,6 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
       if (now - lastReport >= 1000) {
         for (const [id, peer] of present) {
           if (now - peer.lastSeen < presenceTimeout) continue;
-          direct.delete(id);
           remove(id);
         }
         report();
@@ -211,9 +226,17 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
       if (closed) return;
       const opened = await openCampusRelay({
         namespace:`${appId}/${self.roomId}/poses-v1`, selfId:self.peerId,
-        getSockets:transport.getRelaySockets, getPose:wirePose, isDirect:key=>direct.has(key),
+        getSockets:transport.getRelaySockets, getPose:wirePose,
+        isDirect:key=>{
+          const peer = present.get(key);
+          return Boolean(peer?.directPeer && Date.now()-peer.lastDirect < directTimeout);
+        },
+        onAlive:key=>{
+          const peer = present.get(key);
+          if (peer) peer.lastSeen = Date.now();
+        },
         onPose:receive, onChat:receiveChat, onLeave:(key, signedDeparture)=>{
-          if (signedDeparture || !direct.has(key)) remove(key);
+          if (signedDeparture) remove(key);
         },
       });
       if (closed) { opened.close(); return; }
@@ -227,7 +250,7 @@ export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {
     closed = true;
     clearInterval(tick);
     relay?.close();
-    for (const id of present.keys()) onLeave(id);
+    for (const peer of present.values()) onLeave(peer.avatarId);
     present.clear();
     if (room) previousLeave = room.leave().catch(() => {});
   }

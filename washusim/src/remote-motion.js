@@ -25,8 +25,8 @@ export function remoteMotion() {
       if (pose) sample(now);
       const separation = Math.hypot(position.x-next.x, position.y-next.y, position.z-next.z);
       const continuous = pose && next.deck === pose.deck && separation < 4;
-      if (continuous && (pose.speed || pose.turn) && now-receivedAt < 1) {
-        predictionWindow = Math.min(.72, Math.max(.22, now-receivedAt + .12));
+      if (pose && pose.deck === next.deck && (pose.speed || pose.turn) && now-receivedAt < 2.1) {
+        predictionWindow = Math.min(1.8, Math.max(.22, now-receivedAt + .12));
       } else predictionWindow = .42;
       offset.x = continuous ? position.x - next.x : 0;
       offset.y = continuous ? position.y - next.y : 0;
