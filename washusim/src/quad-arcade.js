@@ -1,6 +1,7 @@
 import { edgeFrame } from './elevations.js';
 import { ground } from './geometry.js';
 import { casing, panel, wallToEave, windowBay } from './openings.js';
+import { ridgleyBay, ridgleyRoundel, ridgleyWing } from './quad-stonework.js';
 
 // Inner faces of the two mapped end turrets, looking along the arcade from Duncker.
 const axis=edgeFrame([-4.06,-45.89],[-11.99,18.22],1);
@@ -37,22 +38,31 @@ function solid(s,at,m,l,r,y,t,front,back){
 export function arcadeUpper(s,at,m,len,base,roof){
   const start=at(0,0),end=at(len,0),u=axis.project([start[0],start[2]])[0];
   const sign=Math.sign(axis.project([end[0],end[2]])[0]-u),openings=[];
+  const central=Math.abs(u+sign*len/2-axis.len/2)<.15;
   for(let i=0;i<count;i++){
-    const center=(span*(i+.5)-u)*sign,half=span*.29,l=center-half,r=center+half;
+    const center=(span*(i+.5)-u)*sign,half=central?1.29:span*.283,l=center-half,r=center+half;
     if(l<.02||r>len-.02)continue;
     const ymax=Math.min(...roof.filter(p=>p.r>l&&p.l<r).flatMap(p=>[p.y(Math.max(l,p.l)),p.y(Math.min(r,p.r))]));
-    const t=Math.min(base+4.25,ymax-.51);
-    if(t>base+1.1)openings.push({l,r,y:base+.46,t,bars:2,rails:[.59],glass:i%6===0?m.bayLit:m.bay});
+    const t=Math.min(base+(central?5.75:5.24),ymax-(central?1.12:.67));
+    if(t>base+1.1)openings.push({l,r,y:base+(central?.89:.47),t,bars:central?3:2,rails:[.54],glass:i%6===0?m.bayLit:m.bay,photoBay:i%4});
   }
-  wallToEave(s,at,m.campusStone,roof,base,openings);
+  if(central||!openings.length)wallToEave(s,at,m.campusStone,roof,base,openings);
+  else ridgleyWing(s,at,m,len,base,roof,openings);
   for(const o of openings){
     windowBay(s,at,m,o);
     for(const u of [o.l,o.r])casing(s,at,m.dressedStone,u-.065,u+.065,o.y-.05,o.t+.08,.073,-.06);
+    if(!central){
+      const center=(o.l+o.r)/2,cross=o.y+(o.t-o.y)*.54;
+      casing(s,at,m.dressedStone,center-.076,center+.076,o.y,o.t,.042,-.18);
+      casing(s,at,m.dressedStone,o.l,o.r,cross-.081,cross+.081,.056,-.18);
+    }
+    if(central)ridgleyBay(s,at,m,len,base,Math.max(...roof.flatMap(p=>[p.y(p.l),p.y(p.r)])),o);
   }
   for(const p of roof){
     const y=p.y(p.l),z=p.y(p.r);
     s.quad(m.dressedStone,at(p.l,y-.28,.05),at(p.r,z-.28,.05),at(p.r,z,.05),at(p.l,y,.05));
   }
+  if(central)return;
   for(let i=0;i<2*count;i++){
     const l=((i+.25)*span/2-u)*sign,r=((i+.83)*span/2-u)*sign;
     const L=Math.min(l,r),R=Math.max(l,r),p=roof.find(p=>p.l<=L&&p.r>=R);
@@ -68,6 +78,7 @@ export function buildArcade(s,m,ceiling){
     solid(s,at,m.ashlar,u-halfPier,u+halfPier,foot-.78,spring,front,back);
     solid(s,at,m.dressedStone,u-.36,u+.36,foot-.15,foot+.16,.15,back-.06);
     solid(s,at,m.dressedStone,u-.37,u+.37,spring-.11,spring+.04,.16,back-.07);
+    if(u>0&&u<axis.len)ridgleyRoundel(s,at,m,u,ceiling-.55,front);
   }
   for(let j=0;j<count;j++){
     const center=(j+.5)*span;

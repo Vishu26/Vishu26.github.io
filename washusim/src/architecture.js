@@ -8,6 +8,7 @@ import { buildingGrade, edgeFrame, entranceLandings, lowerWindow, openingGrade, 
 import { curtainWall, facadeFinish, glazedFloors } from './glass-facades.js';
 import { buildSeverTower, buildQuadVault, quadVault, severTower } from './hilltop-passages.js';
 import { arcadeBack, arcadeCeiling, arcadeEdge, arcadeUpper, buildArcade } from './quad-arcade.js';
+import { cupplesOriel, cupplesPortal } from './quad-stonework.js';
 import { givensRooflights, roofEdge } from './rooflines.js';
 import { gatewayFace, greenGateway, engineeringVestibules, jubelTower, jubelBridge, engineeringCanopy } from './engineering-gateway.js';
 import { buildBeaumont, isBeaumont } from './beaumont.js';
@@ -230,6 +231,10 @@ function facade(s,b,ring,hole,base,top,style,m,footing,seq,stone,assigned,detail
           if(y<bottom+.01||t<y+.58)continue;
           const seed=(seq*37+i*11+j*7+f*13)%31;
           const glass=style==='garage'?m.recess:modern?(seed<6?m.officeLit:seed%2?m.office:m.officeCool):(seed<6?m.bayLit:m.bay);
+          if(b.name==='Cupples I Hall'&&y>grade+3.5){
+            const point=at(u,y);
+            if(Math.abs(point[0]-14.1)<3.30&&Math.abs(point[2]+66.35)<.98)continue;
+          }
           const o={l,r,y,t,modern,glass,sash,shop,spandrel:b.name==='Sever Hall'&&len>16&&f>0};if(!conflicts(o))openings.push(o);
         }
       }
@@ -251,7 +256,14 @@ function facade(s,b,ring,hole,base,top,style,m,footing,seq,stone,assigned,detail
       }
     }
     for(const o of openings){
-      if(o.door){doorway(tile.near,at,m,o);landings.add(s,at,m,o);plaque(tile.near,at,m,b.owner||b,o,len,openings,sign);}
+      if(o.door){
+        doorway(tile.near,at,m,o);
+        if(o.pediment){
+          cupplesPortal(tile.near,at,m,o);
+          cupplesOriel(s,at,m,o,roofLimit(o.l,o.r));
+        }
+        landings.add(s,at,m,o);plaque(tile.near,at,m,b.owner||b,o,len,openings,sign);
+      }
       else windowBay(tile.near,at,m,o);
       if(o.parkReturn){
         for(const u of [o.l,o.r])casing(s,at,m.dressedStone,u-.115,u+.115,o.y-.08,o.t+.29,.18,-.09);

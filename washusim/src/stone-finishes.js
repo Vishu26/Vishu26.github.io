@@ -1,12 +1,27 @@
 // The quarried wall scan covers two metres. Keep the joints, height and surface
 // normals registered as the viewer looks along a wall or underneath a vault.
-export function quarriedMasonry(material, textures) {
+export function quarriedMasonry(material, textures, facadePhoto) {
   material.map = textures['quarried-color'];
   material.normalMap = textures['quarried-normal'];
   material.roughnessMap = textures['quarried-relief'];
   material.normalScale.setScalar(.75);
   for (const map of [material.map, material.normalMap, material.roughnessMap]) map.repeat.setScalar(1.48);
   material.onBeforeCompile = shader => {
+    if (facadePhoto) {
+      shader.uniforms.facadePhoto = {value:facadePhoto};
+      shader.vertexShader = 'varying vec2 facadePhotoUv;\n'+shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        facadePhotoUv=uv;
+        vec3 site=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz+cameraPosition;
+        // Ridgley's arcade is 7 degrees west of north. Keep individual stones
+        // at their physical scale even where the end piers are unusually wide.
+        vec2 courses=vec2(dot(site.xz,vec2(-.123,.992)),site.y)*.47;
+        vMapUv=courses;vNormalMapUv=courses;vRoughnessMapUv=courses;`);
+      shader.fragmentShader = 'uniform sampler2D facadePhoto; varying vec2 facadePhotoUv;\n' +
+        shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 photo=texture2D(facadePhoto,facadePhotoUv).rgb;
+          vec3 patina=clamp(sqrt(photo/vec3(.29,.24,.19)),vec3(.57),vec3(1.32));
+          diffuseColor.rgb*=patina;`);
+    }
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       vec2 masonryUV = vMapUv, masonryDx = dFdx(vMapUv), masonryDy = dFdy(vMapUv);
       vec3 wallN = normalize(cross(dFdx(-vViewPosition), dFdy(-vViewPosition)));
@@ -34,7 +49,7 @@ export function quarriedMasonry(material, textures) {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= mix(.46,1.,relief.r);`);
   };
-  material.customProgramCacheKey = () => 'quarried-stone';
+  material.customProgramCacheKey = () => facadePhoto ? 'ridgley-photographic-stone' : 'quarried-stone';
 }
 
 // A single linear texture stores scan brightness in red and tangent normal XY

@@ -35,6 +35,7 @@ import { buildSkinker, skinkerObstacles } from './skinker.js';
 import { entranceBarriers } from './engineering-gateway.js';
 import { beaumontStage, isBeaumont } from './beaumont.js';
 import { mineralFinish, quarriedMasonry } from './stone-finishes.js';
+import { initialPhotoName, streamQuadPhotos } from './quad-detail.js';
 
 import { reflectionShader } from './reflections.js';
 
@@ -134,7 +135,7 @@ export async function loadMaterials(renderer) {
       ["color", "rough", "normal"].map((k) => n + "-" + k),
     ),
     "bark-color", "bark-normal",
-    "oak-spray", "dormant-twigs",
+    "oak-spray", "dormant-twigs", "arboretum-foliage",
     "fir-spray",
     "sky",
     "rose-stone-color",
@@ -145,7 +146,7 @@ export async function loadMaterials(renderer) {
     "ashlar-color",
     "ashlar-normal",
     "quarried-color", "quarried-normal", "quarried-relief", "cut-stone-detail", "cast-concrete-detail",
-    "brookings-carvings",
+    "brookings-carvings", "ridgley-carvings", "cupples-carvings",
     "gallery-tile-color",
     "gallery-tile-normal",
     "gallery-tile-rough",
@@ -160,7 +161,7 @@ export async function loadMaterials(renderer) {
   ];
   await Promise.all(
     names.map(async (n) => {
-      const t = await loader.loadAsync("assets/materials/" + n + ".webp");
+      const t = await loader.loadAsync("assets/materials/" + initialPhotoName(n) + ".webp");
       if (!["normal","rough","relief","detail"].some(kind=>n.endsWith(kind)))
         t.colorSpace = T.SRGBColorSpace;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -170,7 +171,7 @@ export async function loadMaterials(renderer) {
         t.wrapS = t.wrapT = T.RepeatWrapping;
       }
       if (n === "sky") t.wrapS = T.RepeatWrapping;
-      if (n === "dormant-twigs") t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+      if (n === "dormant-twigs" || n === "arboretum-foliage") t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
       tx[n] = t;
     }),
   );
@@ -204,6 +205,10 @@ export async function loadMaterials(renderer) {
   m.grass.color.set(0xb3cb92);
   m.trim = make(0xc6b594);
   m.carvedStone=make(0xe6d7c0,{map:tx["brookings-carvings"],bumpMap:tx["brookings-carvings"],bumpScale:.004,roughness:.91});
+  for(const hall of ['ridgley','cupples']){
+    const relief=tx[hall+'-carvings'];
+    m[hall+'Carvings']=make(0xfff9ec,{map:relief,bumpMap:relief,bumpScale:.012,roughness:.91});
+  }
   m.cream = make(0xd4c9ad);
   // The enclosed roof slab casts from its back faces. This keeps its sunlit
   // top from shadowing itself while the pavilion still casts onto the roof.
@@ -239,6 +244,8 @@ export async function loadMaterials(renderer) {
   m.engineeringStone=m.campusStone.clone();
   m.engineeringStone.normalScale.set(.35,.35);
   quarriedMasonry(m.campusStone,tx);
+  m.ridgleyFacing=m.campusStone.clone();
+  quarriedMasonry(m.ridgleyFacing,tx,tx['ridgley-carvings']);
   m.engineeringSlate=m.slate.clone();
   m.campusSlate=m.slate.clone();
   m.brownSlate=m.slate.clone();
@@ -361,7 +368,8 @@ export async function loadMaterials(renderer) {
       );
     };
   }
-  return { m, tx, snow, reflections };
+  const images = new T.ImageLoader();
+  return { m, tx, snow, reflections, updatePhotoDetail: streamQuadPhotos(tx, url => images.loadAsync(url)) };
 }
 export function buildCampus(scene, data, m, tx, multiDraw=false) {
   setTerrain(data.terrain);

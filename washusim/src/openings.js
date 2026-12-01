@@ -163,15 +163,6 @@ export function doorway(s,at,m,o) {
       casing(s,frame,wood?m.oakDoor:m.frame,leaf-.026,leaf+.023,.013,2.13,.044,.034);
     }
   }
-  if(o.pediment){
-    const cx=(l+r)/2,mat=m.dressedStone,peak=t+.55;
-    casing(s,at,mat,l-.25,r+.25,t-.04,t+.13,.22,-.08);
-    s.tri(mat,at(l-.25,t+.13,.12),at(r+.25,t+.13,.12),at(cx,peak,.12));
-    for(const u of [l-.24,r+.24]){
-      s.quad(mat,at(u,t+.15,.21),at(cx,peak+.042,.21),at(cx,peak+.042,-.02),at(u,t+.15,-.02));
-      casing(s,at,mat,u-.072,u+.072,y,t-.10,.18,.002);
-    }
-  }
   if(o.button){
     const u=r-.002; casing(s,at,m.frame,u-.066,u+.066,y+.91,y+1.05,.089,.05);
     casing(s,at,m.handleMetal,u-.045,u+.045,y+.932,y+1.028,.095,.089);

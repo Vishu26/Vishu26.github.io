@@ -79,6 +79,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   }
   function renderView(){
     if(deck){const interior=decks.get(deck.id);interior.follow(player.x,player.z,sunAltitude);renderer.render(interior.scene,camera);return;}
+    materials.updatePhotoDetail(camera.position);
     campus.trees.update(camera.position);campus.updateTerrain(camera.position);campus.updateLamps(camera.position);
     updateLawn(camera.position);
     campus.updateFacades(camera.position);campus.updateFurniture(camera.position);
