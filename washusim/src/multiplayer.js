@@ -1,6 +1,9 @@
 // The room belongs to this installation, so a local preview has its own campus.
 const appId = `washusim/${new URL("../", import.meta.url).href}`;
 const relays = ["wss://relay.primal.net", "wss://nos.lol", "wss://relay.nostr.net"];
+const presenceTimeout = 12000;
+export const chatRadius = 25;
+const chatPoseAge = 6500;
 async function loadTransport() {
   if (!globalThis.RTCPeerConnection || !globalThis.crypto?.subtle) throw new Error("WebRTC unavailable");
   return import("../vendor/trystero-nostr-0.27.0.js");
@@ -21,6 +24,15 @@ export function guestName() {
 }
 
 const within = (n, low, high) => Number.isFinite(n) && n >= low && n <= high;
+function inChatRange(a, b) {
+  return a.deck === b.deck && Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z) <= chatRadius;
+}
+function chatText(value) {
+  if (typeof value !== "string" || value.length > 320) return "";
+  const text = value.normalize("NFC").replace(/\s+/gu, " ")
+    .replace(/[\p{Cc}\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, "").trim();
+  return Array.from(text).length <= 160 ? text : "";
+}
 export function readPose(p) {
   if (!p || !within(p.x, -4096, 4096) || !within(p.z, -4096, 4096) ||
       !within(p.y, -500, 500) || !within(p.facing, -3.15, 3.15) ||
@@ -35,11 +47,56 @@ export function readPose(p) {
   return {name, x, y, z, facing, speed, turn, crouch, phase, progress, bike, student, deck};
 }
 
-export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTransport) {
-  const peers = new Set(), present = new Set();
+export function joinCampus({getPose, onPose, onLeave, onStatus, onChat = () => {}}, load = loadTransport) {
+  const peers = new Set(), present = new Map();
   const directKeys = new Map(), direct = new Set();
   const started = Date.now();
-  let closed = false, room, relay, tick, lastStatus = "", limited = false;
+  let closed = false, room, relay, chat, tick, lastStatus = "", limited = false;
+  let chatId = 0, lastChatSent = -Infinity;
+  const wirePose = () => ({...getPose(), chat:1});
+  function nearby(peer, local, now) {
+    return peer && now-peer.lastSeen < chatPoseAge && inChatRange(local, peer.pose);
+  }
+  function receiveChat(id, msg) {
+    const peer = present.get(id), now = Date.now();
+    if (closed || !peer) return;
+    const local = getPose();
+    if (!nearby(peer, local, now) || !msg ||
+        !Number.isSafeInteger(msg.id) || msg.id <= peer.lastChatId ||
+        now-peer.lastChatAt < 350 || !within(msg.x,-4096,4096) || !within(msg.y,-500,500) ||
+        !within(msg.z,-4096,4096) || !inChatRange(local, msg)) return;
+    const text = chatText(msg.text);
+    if (!text) return;
+    peer.lastChatId = msg.id;
+    peer.lastChatAt = now;
+    onChat(peer.pose.name, text);
+  }
+  async function sendChat(value) {
+    const text = chatText(value);
+    if (!text) return "empty";
+    if (closed || !chat) return "offline";
+    const now = Date.now(), local = getPose();
+    if (now-lastChatSent < 750) return "wait";
+    const nearbyIds = [...present].filter(([,peer]) => peer.canChat && nearby(peer,local,now)).map(([id])=>id);
+    if (!nearbyIds.length) return "alone";
+    lastChatSent = now;
+    const {x,y,z,deck} = local;
+    const msg = {id:++chatId,x,y,z,deck,text};
+    const relayTargets = [], directSends = [];
+    for (const id of nearbyIds) {
+      const peerId = present.get(id).directPeer;
+      if (peerId && peers.has(peerId)) {
+        directSends.push(chat.send(msg,{target:peerId}).then(() => true, () => {
+          relayTargets.push(id);
+          return false;
+        }));
+      } else relayTargets.push(id);
+    }
+    const sent = await Promise.all(directSends);
+    if (closed) return "offline";
+    const relayed = relayTargets.length && relay?.sendChat(relayTargets,msg);
+    return relayed || sent.includes(true) ? "sent" : "offline";
+  }
   function status(text) {
     if (!closed && text !== lastStatus) { lastStatus = text; onStatus(text); }
   }
@@ -52,20 +109,26 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
       relayConfig: {urls: relays, redundancy: relays.length},
     }, "danforth-v1");
     const action = room.makeAction("student");
+    chat = room.makeAction("nearby-chat");
+    chat.onReceive(({byteLength}) => byteLength <= 1400);
+    chat.onMessage((msg, {peerId}) => {
+      if (peers.has(peerId)) receiveChat(directKeys.get(peerId) || peerId, msg);
+    });
     let lastPacket = "", lastSent = 0, sending = false, needsSnapshot = false;
     function report() {
       const connected = Object.values(transport.getRelaySockets()).some(s => s.readyState === 1);
       if (present.size) status(`${present.size + 1} online`);
-      else if (limited && relay && connected) status("Looking for players via relay…");
+      else if (relay && connected) status("1 online");
       else if (limited) status("Solo · connection limited");
       else if (connected) status("1 online");
       else status(Date.now() - started > 12000 ? "Solo · reconnecting" : "Connecting…");
     }
     async function publish() {
       if (closed || sending || !peers.size) return;
-      const pose = relay ? {...getPose(), proof:relay.proof} : getPose();
+      const pose = wirePose();
+      if (relay) pose.proof = relay.proof;
       const packet = JSON.stringify(pose), now = Date.now();
-      if (!needsSnapshot && packet === lastPacket && now - lastSent < 3000) return;
+      if (!needsSnapshot && packet === lastPacket && now - lastSent < 2500) return;
       needsSnapshot = false;
       sending = true;
       try {
@@ -74,12 +137,22 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
       } catch { needsSnapshot = true; }
       finally { sending = false; }
     }
-    function receive(id, payload) {
+    function receive(id, payload, directPeer) {
       if (closed || (!present.has(id) && present.size >= 31)) return;
       const pose = readPose(payload);
       if (!pose) return;
+      let peer = present.get(id);
+      const joined = !peer;
+      if (joined) {
+        peer = {lastChatAt:-Infinity, lastChatId:0};
+        present.set(id,peer);
+      }
+      peer.lastSeen = Date.now();
+      peer.pose = pose;
+      peer.canChat = payload.chat === 1;
+      if (directPeer) peer.directPeer = directPeer;
       onPose(id, pose);
-      if (!present.has(id)) { present.add(id); report(); }
+      if (joined) report();
     }
     function remove(id) {
       if (present.delete(id)) { limited = false; onLeave(id); report(); }
@@ -92,11 +165,11 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
         key = relay.identify(peerId, payload.proof);
         if (key) {
           directKeys.set(peerId,key);
-          direct.add(key);
           remove(peerId);
         }
       }
-      receive(key || peerId, payload);
+      if (key) direct.add(key);
+      receive(key || peerId, payload, peerId);
     });
     room.onPeerJoin(({peerId}) => {
       if (closed) return;
@@ -119,7 +192,16 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
     });
     let lastReport = 0;
     tick = setInterval(() => {
-      if (Date.now() - lastReport >= 1000) { report(); lastReport = Date.now(); }
+      const now = Date.now();
+      if (now - lastReport >= 1000) {
+        for (const [id, peer] of present) {
+          if (now - peer.lastSeen < presenceTimeout) continue;
+          direct.delete(id);
+          remove(id);
+        }
+        report();
+        lastReport = now;
+      }
       publish();
     }, 100);
     await room.ready;
@@ -129,8 +211,10 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
       if (closed) return;
       const opened = await openCampusRelay({
         namespace:`${appId}/${self.roomId}/poses-v1`, selfId:self.peerId,
-        getSockets:transport.getRelaySockets, getPose, isDirect:key=>direct.has(key),
-        onPose:receive, onLeave:key=>{ if (!direct.has(key)) remove(key); },
+        getSockets:transport.getRelaySockets, getPose:wirePose, isDirect:key=>direct.has(key),
+        onPose:receive, onChat:receiveChat, onLeave:(key, signedDeparture)=>{
+          if (signedDeparture || !direct.has(key)) remove(key);
+        },
       });
       if (closed) { opened.close(); return; }
       relay = opened;
@@ -138,13 +222,14 @@ export function joinCampus({getPose, onPose, onLeave, onStatus}, load = loadTran
     } catch { /* WebRTC remains usable if the fallback cannot initialize. */ }
   }
   connect().catch(() => status("Solo · multiplayer unavailable"));
-  return () => {
+  function leave() {
     if (closed) return;
     closed = true;
     clearInterval(tick);
     relay?.close();
-    for (const id of present) onLeave(id);
+    for (const id of present.keys()) onLeave(id);
     present.clear();
     if (room) previousLeave = room.leave().catch(() => {});
-  };
+  }
+  return Object.assign(leave, {sendChat});
 }

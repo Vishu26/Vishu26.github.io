@@ -11,7 +11,7 @@ import { garageSites, garageEntrances, buildGarage } from "./garage.js";
 import { chaseView, overheadHeight } from "./chase-camera.js";
 import { approachSpeed, crouchDrop, followAngle, jumpMotion, standingHeight, travelPace } from "./motion.js";
 import { frameScale } from "./frame-scale.js";
-export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNetwork=()=>{}) {
+export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNetwork=()=>{}, onChat=()=>{}) {
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
     antialias: true,
@@ -114,7 +114,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
           phase: jump.phase, progress: +jump.progress.toFixed(2), crouch: +crouch.toFixed(2),
         };
       },
-      onPose: others.receive, onLeave: others.remove, onStatus: onNetwork,
+      onPose: others.receive, onLeave: others.remove, onStatus: onNetwork, onChat,
     });
   }
   function disconnect() { leaveRoom?.(); leaveRoom = null; }
@@ -123,8 +123,6 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
     label?.dispose();
     label = null;
   }
-  window.addEventListener("pagehide", disconnect);
-  window.addEventListener("pageshow", e => { if (e.persisted) connect(); });
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     active = false;
@@ -399,6 +397,11 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   return {
     teleport,
     pause,
+    beginChat() {
+      resetInput();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    },
+    sendChat(text) { return leaveRoom?.sendChat(text) ?? "offline"; },
     interact(){
       if(!active||paused||preview)return;
       const hit=nearbyAccess();if(!hit)return;
@@ -453,7 +456,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
       sky.update(conditions, materials, renderer, campus.trees);
       student.setConditions(conditions.solar,conditions.report?.cloud??.13,m.campusStone.envMapIntensity);
     },
-    start(place, { renderNow = false, username = guestName() } = {}) {
+    start(place, { renderNow = false, username = guestName(), online = true } = {}) {
       leaveGame();
       label = nameplate(student, username);
       preview = null;
@@ -462,7 +465,8 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
       teleport(place, true);
       resize();
       beginFrames(renderNow);
-      connect();
+      if (online) connect();
+      else onNetwork("Solo");
       view.focus({ preventScroll: true });
     },
     stop() {

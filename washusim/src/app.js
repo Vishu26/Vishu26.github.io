@@ -6,12 +6,17 @@ import { setTerrain } from "./geometry.js";
 import { Ambience } from "./sound.js";
 import { watchCampusConditions, campusTime } from "./weather.js";
 import { username, guestName } from "./multiplayer.js";
+import { campusTab } from "./campus-tab.js";
+import { nearbyChat } from "./chat-panel.js";
 const $ = (s) => document.querySelector(s),
   dialog = $("#modal"),
   content = $("#dialog-content"),
   view = $("#viewport"),
   still = $("#still");
 const ambience = new Ambience();
+const tab = campusTab();
+const otherTabMessage = "Campus is open in another tab. Close it or leave the game there, then press Play here.";
+let pageActive = true;
 function preference(key, fallback) {
   try { return localStorage.getItem("washu."+key) || fallback; }
   catch { return fallback; }
@@ -41,20 +46,27 @@ let world,
   menu = "",
   hintTimer,
   bootError = null;
-const readyMap=getCampus().then(data=>{
-  setTerrain(data.terrain);
-  layer=mapLayer(data,garageSites(data));
-  minimap=createMinimap($("#mini-map"),layer);
-  return layer;
+let readyMap;
+const chat = nearbyChat($("#nearby-chat"), {
+  send:text => world?.sendChat(text) ?? "offline",
+  onOpen:() => world?.beginChat(),
+  returnFocus:() => view.focus({preventScroll:true}),
 });
-readyMap.catch(() => {});
+function loadMap() {
+  return readyMap ??= getCampus().then(data=>{
+    setTerrain(data.terrain);
+    layer=mapLayer(data,garageSites(data));
+    minimap=createMinimap($("#mini-map"),layer);
+    return layer;
+  });
+}
 function choose(i) {
   selected = (i + places.length) % places.length;
   const p = places[selected];
   $("#pick-place").textContent = p.name;
   still.src = `assets/locations/${p.id}.webp`;
   still.alt = p.alt;
-  if (world) {
+  if (world && tab.session) {
     if (playing) {
       world.teleport(p);
       hint(p.name);
@@ -103,7 +115,6 @@ function updateConditions(value) {
   }
   world?.setConditions(value);
   ambience.mix(deck==null?(report?.mode || "unknown"):"garage", solar.altitude);
-  // The photograph is shown only while the 3D campus loads.
   still.style.filter = `brightness(${Math.max(0.12, Math.min(1, (solar.altitude + 9) / 17))})`;
 }
 function loadStatus(text, loading = false) {
@@ -120,10 +131,13 @@ function loadFailed(error) {
 function bootWorld() {
   if (boot) return boot;
   bootError = null;
+  loadMap().catch(() => {});
   loadStatus("Loading campus…", true);
   boot = import("./world.js")
     .then((m) =>
       m.createWorld(view, onPosition, () => {
+        chat.reset();
+        tab.release();
         playing = false;
         wantsPlay = false;
         document.body.classList.remove("playing");
@@ -131,13 +145,14 @@ function bootWorld() {
         $("#hud").hidden = true;
         still.classList.remove("ready");
         openMenu("graphics");
-      },onView, text => { $("#online-status").textContent = text; }),
+      },onView, text => { $("#online-status").textContent = text; },chat.message),
     )
     .then(async (w) => {
       await afterPaint();
       w.selectStudent(student);
       w.setConditions(conditions);
-      if (!wantsPlay) {
+      if (!pageActive || !tab.session) w.stop();
+      else if (!wantsPlay) {
         w.preview(places[selected], { renderNow: true });
         if (dialog.open) w.pause(true);
         still.classList.add("ready");
@@ -148,6 +163,7 @@ function bootWorld() {
     })
     .catch((e) => {
       boot = null;
+      tab.release();
       loadFailed(e);
       return null;
     });
@@ -160,19 +176,25 @@ async function play(startAt) {
   nameField.value = chosenName;
   remember("username", chosenName);
   $("#play").disabled = true;
-  const fromPreview = Boolean(world);
-  const ready = bootWorld();
-  loadStatus("Opening campus…", true);
-  const w = await ready;
   try {
+    const session = await tab.acquire();
+    if (!pageActive) return;
+    if (!session) { loadStatus(otherTabMessage); return; }
+    const fromPreview = Boolean(world);
+    const ready = bootWorld();
+    loadStatus("Opening campus…", true);
+    const w = await ready;
+    if (!pageActive) return;
     if (!w) { openMenu("graphics"); return; }
+    if (session !== tab.session) return;
     if (fromPreview) {
       w.pause(true);
       await afterPaint();
+      if (session !== tab.session) return;
     }
     closeMenu();
     setPerspective("third");
-    w.start(startAt?.pos ? startAt : places[selected], { renderNow: true, username: chosenName || guest });
+    w.start(startAt?.pos ? startAt : places[selected], { renderNow: true, username: chosenName || guest, online: session.online });
     still.classList.add("ready");
     playing = true;
     $("#title-screen").hidden = $("#home-foot").hidden = true;
@@ -185,7 +207,8 @@ async function play(startAt) {
         : "WASD to move and turn · Space to jump · C to crouch · T for camera",
     );
   } catch (error) {
-    w?.stop();
+    world?.stop();
+    tab.release();
     loadFailed(error);
     openMenu("graphics");
   } finally {
@@ -194,6 +217,7 @@ async function play(startAt) {
   }
 }
 function title() {
+  chat.reset();
   closeMenu();
   playing = false;
   document.body.classList.remove("playing");
@@ -201,7 +225,10 @@ function title() {
   $("#hud").hidden = true;
   deck=null;
   if(conditions)ambience.mix(conditions.report?.mode||"unknown",conditions.solar.altitude);
-  world?.preview(places[selected]);
+  world?.stop();
+  still.classList.remove("ready");
+  tab.release();
+  loadStatus("");
   $("#play").focus({ preventScroll: true });
 }
 function togglePace() {
@@ -255,6 +282,7 @@ dialog.addEventListener("click", (e) => {
   }
 });
 function openMenu(kind) {
+  chat.close(false);
   menu = kind;
   dialog.classList.toggle("map-dialog", kind === "map");
   $("#dialog-title").textContent = {
@@ -318,7 +346,7 @@ function locationMenu() {
 async function showMap() {
   content.innerHTML = "<p>Loading campus map…</p>";
   try {
-    await readyMap;
+    await loadMap();
   } catch {
     content.innerHTML =
       "<p>The campus map could not load. Reload the page to try again.</p>";
@@ -407,6 +435,7 @@ function controlsMenu() {
     ["Switch first / third person", "T"],
     ["Choose student", "P"],
     ["Campus map", "M"],
+    ["Open nearby chat / send", "Enter"],
     ["Show controls", "H"],
     ["Enter or leave a garage", "E"],
     ["Return to menu", "Esc"],
@@ -461,14 +490,19 @@ document
   .querySelectorAll("[data-dialog]")
   .forEach((b) => (b.onclick = () => openMenu(b.dataset.dialog)));
 window.addEventListener("keydown", (e) => {
-  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (chat.isOpen && e.code === "Escape") {
+    e.preventDefault(); chat.close(); return;
+  }
   if(e.target.closest?.("input:not([type=radio]),textarea,[contenteditable=true]"))return;
   if(dialog.open){
     const closeKey={map:"KeyM",controls:"KeyH",student:"KeyP",credits:"KeyC"}[menu];
     if(e.code===closeKey){e.preventDefault();closeMenu();}
     return;
   }
-  if (e.code === "KeyM") {
+  if (playing && e.code === "Enter" && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault(); chat.open();
+  } else if (e.code === "KeyM") {
     e.preventDefault();
     openMenu("map");
   } else if (e.code === "KeyH") {
@@ -521,4 +555,27 @@ stick.onlostpointercapture = () => {
 };
 watchCampusConditions(updateConditions);
 choose(0);
-bootWorld();
+async function previewCampus() {
+  const session = await tab.acquire();
+  if (!pageActive || wantsPlay || playing) return;
+  if (!session) { loadStatus(otherTabMessage); return; }
+  if (!session.online) { loadStatus(""); return; }
+  if (world) {
+    world.preview(places[selected], {renderNow: true});
+    still.classList.add("ready");
+    loadStatus("");
+  } else bootWorld();
+}
+window.addEventListener("pagehide", () => {
+  pageActive = false;
+  world?.stop();
+  tab.release();
+});
+window.addEventListener("pageshow", e => {
+  if (e.persisted) {
+    pageActive = true;
+    title();
+    previewCampus();
+  }
+});
+previewCampus();

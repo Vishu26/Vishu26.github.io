@@ -1,10 +1,10 @@
 import { finalizeEvent, generateSecretKey, getPublicKey, nip44, verifyEvent } from "../vendor/nostr-tools-2.17.0.js";
 
 const kind = 24726; // NIP-01 ephemeral events
-const maxPeers = 31, discoveryMs = 12000, timeoutMs = 75000;
+const maxPeers = 31, discoveryMs = 12000, timeoutMs = 30000;
 const hexKey = /^[0-9a-f]{64}$/;
 
-export async function openCampusRelay({namespace, selfId, getSockets, getPose, isDirect, onPose, onLeave}) {
+export async function openCampusRelay({namespace, selfId, getSockets, getPose, isDirect, onPose, onLeave, onChat = () => {}}) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(namespace));
   const topic = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2,"0")).join("");
   const secret = generateSecretKey(), pubkey = getPublicKey(secret);
@@ -37,8 +37,8 @@ export async function openCampusRelay({namespace, selfId, getSockets, getPose, i
   function conversation(key, peer) {
     return peer.conversation ??= nip44.v2.utils.getConversationKey(secret, key);
   }
-  function forget(key) {
-    if (peers.delete(key)) onLeave(key);
+  function forget(key, signedDeparture = false) {
+    if (peers.delete(key)) onLeave(key, signedDeparture);
   }
   function receive({data, currentTarget}) {
     if (closed || typeof data !== "string" || data.length > 50000) return;
@@ -54,6 +54,16 @@ export async function openCampusRelay({namespace, selfId, getSockets, getPose, i
           !Number.isSafeInteger(e.created_at) || Math.abs(Date.now()/1000-e.created_at) > 90) return;
       const [number, type, body] = JSON.parse(e.content);
       let peer = peers.get(e.pubkey);
+      // A pose from a faster relay can overtake a chat message. Track the two independently.
+      if (type === "chat") {
+        const cipher = body?.[pubkey];
+        if (!peer || !Number.isSafeInteger(number) || number <= (peer.chatSeq ?? 0) ||
+            typeof cipher !== "string" || cipher.length > 1700 || !verifyEvent(e)) return;
+        const msg = JSON.parse(nip44.v2.decrypt(cipher, conversation(e.pubkey,peer)));
+        peer.chatSeq = number;
+        onChat(e.pubkey,msg);
+        return;
+      }
       if (!Number.isSafeInteger(number) || number <= (peer?.seq ?? 0)) return;
       const cipher = type === "poses" && body?.[pubkey];
       if (type !== "hello" && type !== "leave" && (typeof cipher !== "string" || cipher.length > 1700)) return;
@@ -62,7 +72,7 @@ export async function openCampusRelay({namespace, selfId, getSockets, getPose, i
         // Other relays can still deliver older events after this signed departure.
         if (departures.size >= 128) departures.delete(departures.keys().next().value);
         departures.set(e.pubkey, Date.now());
-        forget(e.pubkey);
+        forget(e.pubkey, true);
         return;
       }
       const now = Date.now();
@@ -102,8 +112,9 @@ export async function openCampusRelay({namespace, selfId, getSockets, getPose, i
       if (now-peer.lastSeen > timeoutMs) { forget(key); continue; }
       if (isDirect(key)) { peer.lastSent = 0; continue; }
       if (!sockets.size || now-peer.first < 4500) continue;
+      if (peers.size > 8 && now-peer.lastSent < 600) continue;
       pose ??= JSON.stringify(getPose());
-      if (pose === peer.lastPose && now-peer.lastSent < 5000) continue;
+      if (pose === peer.lastPose && now-peer.lastSent < 2500) continue;
       recipients.push([key, peer]);
     }
     if (!recipients.length) return;
@@ -114,9 +125,18 @@ export async function openCampusRelay({namespace, selfId, getSockets, getPose, i
     }
   }
   tick();
-  const timer = setInterval(tick, 600);
+  const timer = setInterval(tick, 300);
   return {
     proof, identify,
+    sendChat(keys, msg) {
+      if (closed) return false;
+      const plain = JSON.stringify(msg), encrypted = {};
+      for (const key of keys) {
+        const peer = peers.get(key);
+        if (peer) encrypted[key] = nip44.v2.encrypt(plain, conversation(key,peer));
+      }
+      return Object.keys(encrypted).length > 0 && send("chat",encrypted);
+    },
     close() {
       if (closed) return;
       closed = true;

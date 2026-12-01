@@ -87,6 +87,23 @@
           ><div class="hud-location"><span id="current-place">Danforth Campus</span>
             <span id="online-status" role="status" aria-live="polite"></span></div>
         </div>
+        <div id="nearby-chat">
+          <button id="chat-toggle" class="hud-button" aria-expanded="false" aria-controls="chat-panel" aria-keyshortcuts="Enter">
+            Chat <kbd aria-hidden="true">↵</kbd>
+          </button>
+          <span id="chat-preview" role="status" hidden></span>
+          <section id="chat-panel" aria-label="Nearby chat" hidden>
+            <div class="chat-heading"><strong>Nearby chat</strong><span id="chat-range"></span>
+              <button id="chat-close" aria-label="Close chat">×</button>
+            </div>
+            <div id="chat-log" role="log" aria-label="Nearby messages" aria-relevant="additions"></div>
+            <form id="chat-form">
+              <input id="chat-text" aria-label="Message nearby players" placeholder="Say something nearby…" maxlength="160" autocomplete="off" enterkeyhint="send">
+              <button class="hud-button" type="submit">Send</button>
+            </form>
+            <span id="chat-feedback" role="status"></span>
+          </section>
+        </div>
         <span class="reticle" aria-hidden="true"></span>
         <div class="hud-bottom">
           <button id="mini-map" data-dialog="map" aria-label="Open campus map" aria-keyshortcuts="M">

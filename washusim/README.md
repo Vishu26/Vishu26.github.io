@@ -28,9 +28,13 @@ Open [the simulator](http://127.0.0.1:4173/) in a browser with WebGL enabled. Th
 
 Enter a username on the title screen or use the suggested guest name. Players who press **Play** on the same site join a shared campus and can see each other’s students and nameplates. The HUD counts connected players including you. Returning to the title screen leaves the campus.
 
+Remote students move between network updates using their last reported speed and turn. A lost connection stops their movement, and the avatar and online count update after about 12 seconds without a player update.
+
+Press **Enter** or tap **Chat** to talk to players within 25 meters on the same campus or garage level. **Enter** sends and **Esc** returns to walking. Chat uses the existing peer connection or encrypts the message for each nearby recipient on the relay. The last 32 messages stay in the current session and clear when you leave.
+
 The static site uses Trystero and public Nostr relays for introductions. Browsers prefer WebRTC data channels. If a direct connection takes too long or fails, each browser encrypts its player updates for the other players and sends them through the relays as ephemeral messages. Movement updates arrive less frequently over this fallback. The campus supports up to 32 players without a dedicated game server or database.
 
-To check multiplayer with two tabs, open the same simulator URL in both, choose Brookings Hall, and press **Play** in each. When both show **2 online**, turn or walk a few steps to see the other character. A regular window and an incognito window can play together.
+One tab per browser profile can run the 3D campus. Additional tabs stay on the title photograph. To switch tabs, close the first tab or return to its menu, then press **Play** in the other tab. Browsers that cannot reserve a tab can play solo. Private browsing and separate browser profiles have independent reservations. To test multiplayer, open the same simulator URL on two computers, choose Brookings Hall and press **Play** on each.
 
 - Press **Play** to start at the location shown. Use the arrows beside the location name to change the starting point.
 - Press **P** to choose a student, or use the **Choose student** button. Your student choice is saved in this browser. Each session starts in third person. Drag to orbit and press **T** to switch between first and third person. Press **H** to see the controls.

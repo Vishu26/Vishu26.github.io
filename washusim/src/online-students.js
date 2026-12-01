@@ -1,6 +1,6 @@
 import * as T from "../vendor/three.module.min.js";
 import { cloneStudentModel, createStudent } from "./student.js";
-import { followAngle } from "./motion.js";
+import { remoteMotion } from "./remote-motion.js";
 
 export function nameplate(student, name) {
   const canvas = document.createElement("canvas");
@@ -57,13 +57,19 @@ export function onlineStudents(sources) {
   }
   return {
     receive(id, pose) {
-      const peer = peers.get(id);
-      if (!peer) { peers.set(id, {pose}); return; }
-      if (peer.pose.student !== pose.student || peer.pose.deck !== pose.deck) release(peer);
+      let peer = peers.get(id);
+      if (!peer) {
+        peer = {motion:remoteMotion()};
+        peers.set(id, peer);
+      } else if (peer.pose.student !== pose.student || peer.pose.deck !== pose.deck) release(peer);
       peer.pose = pose;
+      peer.motion.receive(pose, performance.now()/1000);
     },
     remove,
     update(dt, scene, deck, viewer, floor, camera, viewportHeight) {
+      // Spread the cost of cloning and rigging students who arrive together over several frames.
+      let builtStudent = false;
+      const now = performance.now()/1000;
       for (const peer of peers.values()) {
         const p = peer.pose;
         if (p.deck !== deck || Math.hypot(p.x-viewer.x,p.z-viewer.z) > (peer.rig ? 240 : 220)) {
@@ -71,24 +77,19 @@ export function onlineStudents(sources) {
           continue;
         }
         if (!peer.rig) {
+          if (builtStudent) continue;
           peer.rig = createStudent(scene, {[p.student]: cloneStudentModel(sources[p.student])});
+          builtStudent = true;
           peer.rig.root.name = "Online student";
           peer.rig.root.visible = true;
-          peer.x = p.x; peer.y = p.y; peer.z = p.z; peer.facing = p.facing;
         }
-        // Smooth ordinary movement. Map travel and floor changes should arrive in one frame.
-        const snap = Math.hypot(p.x-peer.x,p.y-peer.y,p.z-peer.z) > 6;
-        const blend = snap ? 1 : -Math.expm1(-14 * dt);
-        peer.x += (p.x-peer.x)*blend;
-        peer.y += (p.y-peer.y)*blend;
-        peer.z += (p.z-peer.z)*blend;
-        peer.facing = snap ? p.facing : followAngle(peer.facing,p.facing,14,dt);
         const rig = peer.rig;
-        rig.position(peer.x, peer.y, peer.z, peer.facing, p.bike, floor, dt);
-        rig.pose(dt, p.speed, p.bike, p.turn, {
+        const {x,y,z,facing,speed,turn} = peer.motion.sample(now);
+        rig.position(x, y, z, facing, p.bike, floor, dt);
+        rig.pose(dt, speed, p.bike, turn, {
           phase:p.phase, progress:p.progress, grounded:p.phase !== "air",
         }, floor, p.crouch);
-        rig.shadow(floor(peer.x,peer.z), true, p.bike);
+        rig.shadow(floor(x,z), true, p.bike);
         if (peer.label?.name !== p.name) {
           peer.label?.dispose();
           peer.label = nameplate(rig, p.name);
