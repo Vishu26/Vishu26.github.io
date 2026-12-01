@@ -45,6 +45,7 @@ export function campusLights(scene, lamps, materials) {
   const m = materials.m;
   for (const key of [
     "terrain",
+    "lawnBlades",
     "concrete",
     "granite",
     "brick",
@@ -91,13 +92,9 @@ export function campusLights(scene, lamps, materials) {
       shader.vertexShader =
         "varying vec3 lampPosition;\n" +
         shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-           vec4 lampVertex=vec4(transformed,1.);
-           #ifdef USE_INSTANCING
-             lampVertex=instanceMatrix*lampVertex;
-           #endif
-           lampPosition=(modelMatrix*lampVertex).xyz;`,
+          "#include <project_vertex>",
+          `#include <project_vertex>
+           lampPosition=cameraPosition+(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;`,
         );
       shader.fragmentShader =
         "uniform sampler2D lampField; uniform vec4 lampBounds; uniform float lampPower; varying vec3 lampPosition;\n" +
@@ -186,6 +183,8 @@ export function campusLights(scene, lamps, materials) {
     m.bayLit.emissiveMap = m.bay.map;
     m.bayLit.emissive.set(0xffc38c);
     m.bayLit.emissiveIntensity = value * 0.38;
+    m.towerGlassLit.emissive.copy(m.bayLit.emissive);
+    m.towerGlassLit.emissiveIntensity=m.bayLit.emissiveIntensity;
     m.officeLit.emissive.set(0xffcc9a);
     m.officeLit.emissiveIntensity = value * 0.4;
     m.interior.emissive.set(0xffe6c8);

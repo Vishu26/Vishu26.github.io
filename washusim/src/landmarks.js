@@ -81,21 +81,31 @@ function archRib(s,at,m,width,spring,rise,front,depth,thick) {
 }
 function roundel(s,at,m,u,y,r) {
   const point=(a,radius,d)=>at(u+radius*Math.cos(a),y+radius*Math.sin(a),d);
+  const cell=u<0?0:2;
+  const uv=a=>[(cell+.5+.46*Math.cos(a))/3,.5+.46*Math.sin(a)];
   for(let i=0;i<24;i++){
     const a=i*Math.PI/12,b=(i+1)*Math.PI/12;
     s.quad(m.trim,point(a,r,.04),point(b,r,.04),point(b,.92*r,.15),point(a,.92*r,.15));
     s.quad(m.dressedStone,point(a,.92*r,.15),point(b,.92*r,.15),point(b,.74*r,.10),point(a,.74*r,.10));
-    s.tri(m.ashlar,at(u,y,.085),point(a,.74*r,.10),point(b,.74*r,.10));
-    if(i%3===0)s.tri(m.dressedStone,at(u,y,.13),point(a,.58*r,.12),point(b,.43*r,.12));
+    s.tri(m.carvedStone,at(u,y,.12),point(a,.74*r,.10),point(b,.74*r,.10),
+      [(cell+.5)/3,.5,...uv(a),...uv(b)]);
   }
 }
-function towerShield(p,m,y,z,sign,width,height) {
+function towerShield(p,m,y,z,sign,width,height,carved=false) {
   const shape=new T.Shape();
   shape.moveTo(-.5,.5);shape.lineTo(.5,.5);shape.lineTo(.47,-.06);
   shape.quadraticCurveTo(.39,-.36,0,-.55);shape.quadraticCurveTo(-.39,-.36,-.47,-.06);shape.closePath();
   const g=new T.ExtrudeGeometry(shape,{depth:.09,bevelEnabled:true,bevelSize:.038,bevelThickness:.024,bevelSegments:2});
   g.scale(width,height,1);
-  const shield=solid(p,planarUV(g,2.8),m,0,y,z);
+  if(carved){
+    const pos=g.attributes.position,uv=g.attributes.uv;
+    for(let i=0;i<pos.count;i++){
+      const u=T.MathUtils.clamp(.5+pos.getX(i)/width,.02,.98);
+      const v=T.MathUtils.clamp(.52+pos.getY(i)/height,.02,.98);
+      uv.setXY(i,(1+u)/3,v);
+    }
+  }else planarUV(g,2.8);
+  const shield=solid(p,g,m,0,y,z);
   if(sign<0)shield.rotation.y=Math.PI;
 }
 function turret(p, m, x, z, h, r, grade) {
@@ -164,7 +174,7 @@ function brookings(root, m) {
     for(let band=0;band<3;band++)archRib(carvings,front,m.trim,7.70+.28*band,2.45,2.13+.13*band,.30-band*.095,-.12,.18);
     for(const u of [-4.14,4.14])casing(carvings,front,m.ashlar,u-.29,u+.29,0,2.58,.34,-.08);
     const bayAt=(u,y,d)=>front(u-5.46,y,.43+d);
-    const holes=[1,2].map((n)=>({l:n===1?.51:5.75,r:n===1?5.18:10.4,y:7.56,t:13.54,glass:n===1?m.bay:m.bayLit,bars:3,rails:[.34,.68]}));
+    const holes=[1,2].map((n)=>({l:n===1?.51:5.75,r:n===1?5.18:10.4,y:7.56,t:13.54,glass:n===1?m.towerGlass:m.towerGlassLit,bars:3,rails:[.34,.68]}));
     wallFace(carvings,bayAt,m.campusStone,10.92,6.58,16.97,holes);
     for(const o of holes){
       windowBay(carvings,bayAt,m,o);
@@ -177,7 +187,7 @@ function brookings(root, m) {
       }
     }
     for(let y=14.1;y<17;y+=1.08)casing(carvings,bayAt,m.trim,5.18,5.71,y,y+.18,.17,-.04);
-    towerShield(p,m.dressedStone,5.51,face+sign*.12,sign,1.05,.94);
+    towerShield(p,m.carvedStone,5.51,face+sign*.12,sign,1.05,.94,true);
     for(const side of [-1,1]){
       roundel(carvings,front,m,side*3.34,5.06,.49);
       casing(carvings,front,m.ashlar,side*4.57-.095,side*4.57+.095,0,6.35,.15,-.03);

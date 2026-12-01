@@ -11,6 +11,8 @@ import { garageSites, garageEntrances, buildGarage } from "./garage.js";
 import { chaseView, overheadHeight } from "./chase-camera.js";
 import { approachSpeed, crouchDrop, followAngle, jumpMotion, standingHeight, travelPace } from "./motion.js";
 import { frameScale } from "./frame-scale.js";
+import { applySkylight, loadSkylight } from "./skylight.js";
+import { closeLawn } from "./lawn.js";
 export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNetwork=()=>{}, onChat=()=>{}) {
   const scene = new T.Scene();
   const renderer = new T.WebGLRenderer({
@@ -25,12 +27,13 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.outputColorSpace = T.SRGBColorSpace;
-  let materials, data, studentModels;
+  let materials, data, studentModels, skylight;
   try {
-    [materials, data, studentModels] = await Promise.all([
+    [materials, data, studentModels, skylight] = await Promise.all([
       loadMaterials(renderer),
       getCampus(),
       loadStudentModels(),
+      loadSkylight().catch(error => { console.warn("Campus skylight unavailable", error); return null; }),
     ]);
   } catch (e) {
     renderer.dispose();
@@ -42,7 +45,9 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   const { m, tx } = materials;
   tx.sky.mapping = T.EquirectangularReflectionMapping;
   scene.environment = tx.sky;
-  materials.surface = await landscapeMaterial(m, tx, data, materials.snow);
+  materials.surface = await landscapeMaterial(m, tx, data, materials.snow,materials.reflections);
+  const updateLawn=closeLawn(scene,materials,matchMedia("(pointer: coarse)").matches);
+  const outside = applySkylight(m, skylight);
   const campus = buildCampus(scene, data, m, tx,renderer.extensions.has("WEBGL_multi_draw")),
     sky = atmosphere(scene, tx.sky, campus.lights);
   campus.overhead = overheadHeight(data);
@@ -56,6 +61,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   };
   function enterLayer(id){
     deck=id==null?null:sites[id];
+    if(outside) outside.value=deck?0:1;
     if(deck&&!decks.has(id))decks.set(id,buildGarage(deck,m));
     student.placeIn(deck?decks.get(id).scene:scene,Boolean(deck));
   }
@@ -74,6 +80,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   function renderView(){
     if(deck){const interior=decks.get(deck.id);interior.follow(player.x,player.z,sunAltitude);renderer.render(interior.scene,camera);return;}
     campus.trees.update(camera.position);campus.updateTerrain(camera.position);campus.updateLamps(camera.position);
+    updateLawn(camera.position);
     campus.updateFacades(camera.position);campus.updateFurniture(camera.position);
     campus.flags.frame(elapsed);
     sky.frame(camera,elapsed);renderer.render(scene,camera);

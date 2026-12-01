@@ -34,30 +34,22 @@ import { entrancePlaques } from "./frontages.js";
 import { buildSkinker, skinkerObstacles } from './skinker.js';
 import { entranceBarriers } from './engineering-gateway.js';
 import { beaumontStage, isBeaumont } from './beaumont.js';
+import { mineralFinish, quarriedMasonry } from './stone-finishes.js';
 
-const reflectionShader=`vec3 reflectedCampus(vec3 ray){
-        vec2 atlasUV=vec2(atan(ray.z,ray.x)*.15915494+.5,clamp(asin(clamp(ray.y,-1.,1.))*.31830989+.5,.004,.996)/3.);
-        vec3 range=vec3(distance(paneSite,vec2(48.,-7.)),distance(paneSite,vec2(23.,-116.)),distance(paneSite,vec2(-145.,-21.)));
-        float nearest=min(range.x,min(range.y,range.z));
-        vec3 w=1.-smoothstep(vec3(0.),vec3(15.),range-nearest);
-        vec3 color=texture2D(reflectionAtlas,atlasUV+vec2(0.,.666667)).rgb*w.x
-                  +texture2D(reflectionAtlas,atlasUV+vec2(0.,.333333)).rgb*w.y
-                  +texture2D(reflectionAtlas,atlasUV).rgb*w.z;
-        color/=dot(w,vec3(1.));
-        float gray=dot(color,vec3(.24,.67,.09));
-        return reflectionLight.x*mix(color,vec3(gray*.95,gray,gray*1.02),reflectionLight.y*.72);
-      }`;
+import { reflectionShader } from './reflections.js';
 
 function exteriorReflection(material,reflections,finish){
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,reflections);
-    shader.vertexShader='varying vec2 paneSite, meters;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n paneSite=(modelMatrix*vec4(transformed,1.)).xz; meters=uv;');
+    shader.vertexShader='varying vec2 meters;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n meters=uv;');
     const steel=finish==='steel';
-    shader.fragmentShader=`varying vec2 paneSite, meters;
+    shader.fragmentShader=`varying vec2 meters;
       uniform sampler2D reflectionAtlas; uniform vec2 reflectionLight; ${reflectionShader}\n`+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition); float incidence=1.-abs(dot(eye,normal));
-      vec3 reflected=reflectedCampus(inverseTransformDirection(reflect(-eye,normal),viewMatrix));
+      vec3 pane=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float glassMip=clamp(log2(max(1.,length(vViewPosition)*.019))+.48,.48,3.);
+      vec3 reflected=reflectedCampus(inverseTransformDirection(reflect(-eye,normal),viewMatrix),pane,glassMip);
       ${steel?`outgoingLight=mix(outgoingLight,reflected,.70+.15*incidence);`:`
       float fresnel=.12+.65*pow(incidence,2.3);
       outgoingLight=mix(outgoingLight,reflected,.52+.42*incidence);
@@ -72,12 +64,12 @@ function exteriorReflection(material,reflections,finish){
   material.customProgramCacheKey=()=>`exterior-${finish}`;
 }
 // Trace the line of sight from a glazed opening to the walls of its recessed bay.
-function recessedGlass(material, reflections, {door=false,clear=false,sheets=false}={}) {
+function recessedGlass(material, reflections, {door=false,clear=false,sheets=false,leaded=false}={}) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,reflections);
-    shader.vertexShader = "varying vec2 paneUV,paneSite;\n" + shader.vertexShader.replace(
-      "#include <begin_vertex>", "#include <begin_vertex>\n paneUV=uv;paneSite=(modelMatrix*vec4(transformed,1.)).xz;");
-    shader.fragmentShader = `varying vec2 paneUV,paneSite;
+    shader.vertexShader = "varying vec2 paneUV;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n paneUV=uv;");
+    shader.fragmentShader = `varying vec2 paneUV;
       uniform sampler2D reflectionAtlas;
       uniform vec2 reflectionLight;
       ${reflectionShader}\n` + shader.fragmentShader.replace(
@@ -99,12 +91,29 @@ function recessedGlass(material, reflections, {door=false,clear=false,sheets=fal
       float frameSeal=smoothstep(0.,.018,min(min(startUV.x,startUV.y),min(1.-startUV.x,1.-startUV.y)));
       diffuseColor.rgb *= mix(.42,paneShade,frameSeal);`).replace(
       "#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance *= paneShade*frameSeal;").replace(
-      "#include <opaque_fragment>",`vec3 rayWorld=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+      "#include <opaque_fragment>",`${leaded ? `
+      // Small lights above the Brookings arch are joined by a thin lead lattice.
+      vec2 lights=paneUV*vec2(15.,21.), pixel=max(abs(dFdx(lights))+abs(dFdy(lights)),vec2(.003));
+      vec2 edge=abs(fract(lights+.5)-.5);
+      vec2 came=(1.-smoothstep(max(vec2(0.),.022-.5*pixel),.022+.5*pixel,edge))*min(vec2(1.),.044/pixel);
+      float lead=max(came.x,came.y);
+      float ripple=fract(sin(dot(floor(lights),vec2(39.2,53.1)))*6305.4)-.5;
+      normal=normalize(normal+.022*ripple*(right+up));
+      ` : ''}
+      vec3 rayWorld=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
       float fresnel=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
-      outgoingLight=mix(outgoingLight,reflectedCampus(rayWorld),${clear ? ".54+.40*fresnel" : ".34+.41*fresnel"});
+      vec3 pane=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      float glassMip=clamp(log2(max(1.,length(vViewPosition)*.019))+.48,.48,3.);
+      vec3 reflectedFacade=reflectedCampus(rayWorld,pane,glassMip);
+      float reflectance=${clear ? ".43+.45*fresnel" : ".26+.49*fresnel"};
+      // Interior light reaches the viewer through the glass even after sunset.
+      outgoingLight=(outgoingLight-totalEmissiveRadiance)*(.37-.19*fresnel)
+        +totalEmissiveRadiance*(1.-.32*fresnel)+reflectedFacade*reflectance;
+      ${leaded ? `outgoingLight+=vec3(.115,.112,.100)*reflectionLight.x*(.90+ripple*.085);
+        outgoingLight*=1.-lead*.58;` : ''}
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey=()=>`recessed-glass-${door}-${clear}-${sheets}`;
+  material.customProgramCacheKey=()=>`recessed-glass-${door}-${clear}-${sheets}-${leaded}`;
 }
 export async function loadMaterials(renderer) {
   const loader = new T.TextureLoader();
@@ -125,7 +134,7 @@ export async function loadMaterials(renderer) {
       ["color", "rough", "normal"].map((k) => n + "-" + k),
     ),
     "bark-color", "bark-normal",
-    "oak-spray",
+    "oak-spray", "dormant-twigs",
     "fir-spray",
     "sky",
     "rose-stone-color",
@@ -135,6 +144,8 @@ export async function loadMaterials(renderer) {
     "residence-brick-normal",
     "ashlar-color",
     "ashlar-normal",
+    "quarried-color", "quarried-normal", "quarried-relief", "cut-stone-detail", "cast-concrete-detail",
+    "brookings-carvings",
     "gallery-tile-color",
     "gallery-tile-normal",
     "gallery-tile-rough",
@@ -150,7 +161,7 @@ export async function loadMaterials(renderer) {
   await Promise.all(
     names.map(async (n) => {
       const t = await loader.loadAsync("assets/materials/" + n + ".webp");
-      if (!n.endsWith("normal") && !n.endsWith("rough"))
+      if (!["normal","rough","relief","detail"].some(kind=>n.endsWith(kind)))
         t.colorSpace = T.SRGBColorSpace;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       if (
@@ -159,6 +170,7 @@ export async function loadMaterials(renderer) {
         t.wrapS = t.wrapT = T.RepeatWrapping;
       }
       if (n === "sky") t.wrapS = T.RepeatWrapping;
+      if (n === "dormant-twigs") t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
       tx[n] = t;
     }),
   );
@@ -191,6 +203,7 @@ export async function loadMaterials(renderer) {
   m.chapelGlass=make(0x3e4a53,{roughness:.35,metalness:.34});
   m.grass.color.set(0xb3cb92);
   m.trim = make(0xc6b594);
+  m.carvedStone=make(0xe6d7c0,{map:tx["brookings-carvings"],bumpMap:tx["brookings-carvings"],bumpScale:.004,roughness:.91});
   m.cream = make(0xd4c9ad);
   // The enclosed roof slab casts from its back faces. This keeps its sunlit
   // top from shadowing itself while the pavilion still casts onto the roof.
@@ -225,6 +238,7 @@ export async function loadMaterials(renderer) {
   m.dressedStone.color.set(0xfffbf1);
   m.engineeringStone=m.campusStone.clone();
   m.engineeringStone.normalScale.set(.35,.35);
+  quarriedMasonry(m.campusStone,tx);
   m.engineeringSlate=m.slate.clone();
   m.campusSlate=m.slate.clone();
   m.brownSlate=m.slate.clone();
@@ -270,6 +284,8 @@ export async function loadMaterials(renderer) {
   m.entryGlazing=make(0xa4bec0,{roughness:.13,metalness:.24,transparent:true,opacity:.26,depthWrite:false});
   m.entryGlazing.forceSinglePass=true;
   const reflections={reflectionAtlas:{value:tx["window-reflections"]},reflectionLight:{value:new T.Vector2(1,0)}};
+  m.towerGlass=m.bay.clone();m.towerGlassLit=m.bayLit.clone();
+  for(const glass of [m.towerGlass,m.towerGlassLit])recessedGlass(glass,reflections,{leaded:true});
   for(const glass of [m.bay,m.bayLit,m.office,m.officeLit,m.officeCool]) recessedGlass(glass,reflections);
   m.curtainGlass=make(0x9eafab,{transparent:true,opacity:.23,depthWrite:false,roughness:.17,metalness:.08});
   m.curtainGlass.forceSinglePass=true;
@@ -295,6 +311,10 @@ export async function loadMaterials(renderer) {
   };
   m.darkDeck = make(0x717674, { map: tx['road-color'], roughness: .91 });
   m.coping=make(0xaaa597,{roughness:.86});
+  for(const finish of [m.trim,m.cream,m.dressedStone,m.libraryRoof])
+    mineralFinish(finish,tx['cut-stone-detail'],1.53,1.16,.84);
+  for(const finish of [m.curb,m.plinth,m.coping,m.mallinckrodtPanel])
+    mineralFinish(finish,tx['cast-concrete-detail'],2.71,1.28,.97);
   m.patina=make(0x789a8c,{roughness:.67,metalness:.31});
   m.copperSeam=make(0x638578,{roughness:.72,metalness:.27});
   m.podiumGranite=m.granite.clone();

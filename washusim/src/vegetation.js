@@ -59,6 +59,14 @@ function spray(part, center, yaw, width, height, tilt) {
   for (let j = 0; j < 4; j++) part.index.push(first + j, first + (j + 1) % 4, first + 4);
 }
 
+// The photograph is masked around one fork, with its cut stem at bottom center.
+// Seat that end on a modeled branch and curve the spray away from the trunk.
+function twigFork(part,base,yaw,span,tilt){
+  const height=span*.79,center=base.clone();
+  center.y+=.43*height;
+  spray(part,center,yaw,span,height,tilt);
+}
+
 function treeShape(kind, seed, tier) {
   const detailed=tier===2, distant=tier===0;
   const rng = seeded(seed), twigs = seeded(seed + 157), foliage = seeded(seed + 303);
@@ -106,7 +114,7 @@ function treeShape(kind, seed, tier) {
         limb(bark,start,end,Math.max(.004,.012*(1-fraction)),.0012,3);
         const yaw=angle-Math.PI/2;
         spray(leaf,end,yaw,size*1.65,size*(columnar?1.8:1.36),size*.32);
-        if(columnar&&j%9===0)spray(winter,end,yaw,size*.27,size*.32,size*.08);
+        twigFork(winter,end,yaw,size*.92,size*.27);
       }
       continue;
     }
@@ -124,9 +132,8 @@ function treeShape(kind, seed, tier) {
       const yaw = spin - Math.PI / 2;
       const tall = size * (evergreen ? .74 : columnar ? 1.34 : 1.0);
       spray(leaf,tip,yaw,size * (detailed ? 1 : 1.23),tall,size * (evergreen ? -.42 : .26));
-      // Oaks retain some brown leaves in winter. Other deciduous crowns show mostly branches.
-      if ((columnar||isShrub) && (j * 7 + n) % (columnar?7:11) === 0)
-        spray(winter,tip,yaw,size*.30,tall*.38,size*.09);
+      if(!detailed || n<3)
+        twigFork(winter,tip,yaw+.24*Math.sin(j+n),size*(detailed?.48:.66),size*(.16+.05*(n%2)));
     }
   }
   return { bark: finish(bark), leaf: finish(leaf), winter: finish(winter) };
@@ -139,6 +146,18 @@ export function vegetation(scene, data, tx,planters=[]) {
   const needles = canopy.clone();
   needles.map = tx["fir-spray"];
   needles.color.set(0xcbd8c1);
+  const winterWood=new T.MeshStandardMaterial({color:0xb1aba2,map:tx["dormant-twigs"],roughness:.98,
+    alphaTest:.40,alphaToCoverage:true,side:T.DoubleSide});
+  winterWood.onBeforeCompile=(s,renderer)=>{
+    // The normal opaque pass writes alpha=1 after its alpha test. Preserve
+    // subpixel coverage so distant forks let the sky show between fine twigs.
+    if(renderer.getContext().getContextAttributes()?.antialias){
+      s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',
+        'if(diffuseColor.a<.18)discard;')
+        .replace('#include <opaque_fragment>',
+          'gl_FragColor=vec4(outgoingLight,clamp((diffuseColor.a-.12)*1.08,0.,1.));');
+    }
+  };
   const bloom={value:0};
   const flowers=[0xeae3cd,0xcd88a5].map(tint=>{
     const mat=canopy.clone(),color=new T.Color(tint);
@@ -191,7 +210,8 @@ export function vegetation(scene, data, tx,planters=[]) {
         scene.add(mesh);
         return mesh;
       };
-      return {shape, wood:make(shape.bark,bark), leaves:make(shape.leaf,blossom?flowers[blossom-1]:kind===4?needles:canopy)};
+      const summer=blossom?flowers[blossom-1]:kind===4?needles:canopy;
+      return {shape,summer,wood:make(shape.bark,bark),leaves:make(shape.leaf,summer)};
     });
     batches.push({kind,trees,tiers});
   }
@@ -235,7 +255,10 @@ export function vegetation(scene, data, tx,planters=[]) {
     if (bare === dormant) return;
     dormant = bare;
     for (const {kind,tiers} of batches) if (kind !== 4)
-      for (const {shape,leaves} of tiers) leaves.geometry = bare ? shape.winter : shape.leaf;
+      for (const {shape,summer,leaves} of tiers){
+        leaves.geometry = bare ? shape.winter : shape.leaf;
+        leaves.material = bare ? winterWood : summer;
+      }
   }
   return { update, season };
 }

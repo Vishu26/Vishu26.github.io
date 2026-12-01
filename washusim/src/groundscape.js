@@ -5,10 +5,12 @@ import { trackShader, trackUniforms } from "./running-track.js";
 import { stationCutGLSL, stationFloor } from './skinker.js';
 import { stairLayout } from './stairways.js';
 import { buildBowles } from './mallinckrodt.js';
+import { lawnSites } from './lawn.js';
+import { reflectionShader } from './reflections.js';
 
 // The two distance fields describe the surveyed pavement edges, planted beds and crossings.
 // Texture arrays keep all six scanned surfaces in a single terrain draw per tile.
-export async function landscapeMaterial(m, tx, data, snow) {
+export async function landscapeMaterial(m, tx, data, snow, reflections) {
   const loader = new T.TextureLoader();
   const [coverage, detail, joints, inlay] = await Promise.all([
     ...["ground-cover", "ground-detail", "walk-joints"].map(n => loader.loadAsync(`assets/${n}.png`)),
@@ -85,6 +87,7 @@ export async function landscapeMaterial(m, tx, data, snow) {
       sportGround: { value: sportGround },
       sportRegion: {value:new T.Vector4(west,north,width,height)},
       ...trackMaps,
+      ...reflections,
       groundColor: { value: color },
       groundNormal: { value: normal },
       region: { value: region },
@@ -104,6 +107,9 @@ export async function landscapeMaterial(m, tx, data, snow) {
       uniform sampler2D cover, details, walkJoints, sportGround, brookingsInlay;
       uniform highp sampler2DArray groundColor, groundNormal;
       uniform float snow, wet, dormant;
+      uniform sampler2D reflectionAtlas;
+      uniform vec2 reflectionLight;
+      ${reflectionShader}
       ${track ? trackShader : ""}
 
       // Explicit UV gradients keep mip selection stable across material boundaries.
@@ -171,7 +177,9 @@ export async function landscapeMaterial(m, tx, data, snow) {
       vec2 grad=vec2(dFdx(edge.b)*ay.y-dFdy(edge.b)*ax.y,ax.x*dFdy(edge.b)-ay.x*dFdx(edge.b));
       vec2 tangent=abs(grad.yx)/max(abs(det),.00001);
       float headJoint=mix(jointLine(axes.y,.21,.003),jointLine(axes.x,.21,.003),smoothstep(.4,.7,tangent.x));
-      float grassTone=.96+.08*landNoise(siteXZ*.045);
+      // Natural differences in drainage and growth span several scan tiles.
+      float growth=.48*landNoise(siteXZ*.071)+.35*landNoise(siteXZ*.38)+.17*landNoise(siteXZ*1.45);
+      float grassTone=.77+.43*growth;
       float turfMargin=1.-smoothstep(.015,.15,-max(edge.r,max(edge.b,detailEdge.r)));
       vec3 tint=mix(vec3(1.),mix(vec3(.94,1.03,.96),vec3(.91,.91,.82),turfMargin)*grassTone,lawn);
       vec3 clayBorder=mix(surface.rgb,vec3(.35,.192,.145),.55);
@@ -192,8 +200,9 @@ export async function landscapeMaterial(m, tx, data, snow) {
       }
       // Keep the scan's fine aggregate and blade detail without harsh flecks on a long walk.
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.352,.314),c.r*.33);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.185,.085),lawn*.24);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(1.15,.96,.86),dormant*lawn);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.185,.085),lawn*.12);
+      diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.16,.90,.69),vec3(.79,1.08,.88),smoothstep(.28,.71,growth)),lawn);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(1.18,.93,.79),dormant*lawn);
       diffuseColor.rgb *= (1.-c.b*perimeterSeam*.18)*(1.-c.r*seams*.29);
       vec4 pitch=texture2D(sportGround,(siteXZ-sportRegion.xy)/sportRegion.zw);
       ${track ? "float trackInk=runningTrack(siteXZ,dx,dy,pitch);" : ""}
@@ -208,7 +217,18 @@ export async function landscapeMaterial(m, tx, data, snow) {
         vec4 micro=textureGrad(groundNormal,grainUV,dx/freq,dy/freq);
         nr=mix(nr,mix(vec4(.5,.5,1.,.92),micro,.7),pitch.a);
       }
-      diffuseColor.rgb *= 1.-wet*(.12+.12*c.g);
+      float film=0., damp=wet;
+      if(wet>.001){
+        #ifdef CAMPUS_SKYLIGHT
+          damp*=smoothstep(.10,.68,visibleSky(skyProbePosition+vec3(0.,1.3,0.)));
+        #endif
+        float hollows=.58*landNoise(axes*.57)+.30*landNoise(axes*1.8)+.12*landNoise(axes*4.9);
+        vec3 grade=normalize(cross(dFdx(-vViewPosition),dFdy(-vViewPosition)));
+        float flatness=abs(inverseTransformDirection(grade,viewMatrix).y);
+        float hard=(1.-lawn-d.g)*(1.-pitch.a);
+        film=damp*hard*smoothstep(.965,.998,flatness)*smoothstep(.50,.71,hollows+.07*c.g);
+      }
+      diffuseColor.rgb *= 1.-damp*(.10+.15*c.g)-film*.24;
       float railDistance=abs((.75-detailSample.a)*6.);
       float railAA=clamp(.55*max(length(dx),length(dy)),.012,.4);
       float paint=(1.-smoothstep(.105-railAA,.105+railAA,railDistance))*min(1.,.105/railAA)*c.g;
@@ -219,23 +239,33 @@ export async function landscapeMaterial(m, tx, data, snow) {
       vec2 inlayDx=dFdx(inlayUV),inlayDy=dFdy(inlayUV);
       if(max(abs(landing.x),abs(landing.y))<2.48){
         vec4 emblem=textureGrad(brookingsInlay,inlayUV,inlayDx,inlayDy);
-        diffuseColor.rgb=mix(diffuseColor.rgb,emblem.rgb*(1.-wet*.17),emblem.a);
+        diffuseColor.rgb=mix(diffuseColor.rgb,emblem.rgb*(1.-damp*.17),emblem.a);
         nr=mix(nr,vec4(.5,.5,1.,.54),emblem.a*.92);
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.86),snow*(.78+.12*lawn));`,
     );
     s.fragmentShader = s.fragmentShader.replace(
       "#include <roughnessmap_fragment>",
-      "float roughnessFactor=mix(.60+.37*nr.a,.25+.3*lawn,wet);",
+      "float roughnessFactor=mix(mix(.60+.37*nr.a,.48+.28*lawn,damp),.115,film);",
     );
     s.fragmentShader = s.fragmentShader.replace(
       "#include <normal_fragment_maps>",
-      "vec3 groundN=nr.xyz*2.-1.;groundN.xy*=mix(.27,.41,lawn);normal=normalize(tbn*groundN);",
+      "vec3 groundN=nr.xyz*2.-1.;groundN.xy*=mix(.32,.49,lawn)*(1.-.91*film);normal=normalize(tbn*groundN);",
     );
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      if(film>.025){
+        vec3 eye=normalize(vViewPosition);
+        vec3 worldRay=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        vec3 p=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        float fresnel=.025+.85*pow(1.-abs(dot(eye,normal)),4.);
+        vec3 reflection=reflectedCampus(worldRay,p,mix(3.3,1.6,film));
+        outgoingLight=mix(outgoingLight,reflection,film*fresnel);
+      }
+      #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => `campus-ground-and-fields-v8-${Boolean(track)}`;
   m.terrain = mat;
-  return { wet, dormant };
+  return { wet, dormant, lawnSite:lawnSites(data,coverage.image,detail.image) };
 }
 // Retain the survey triangles at foundations where an eight-metre approximation
 // would visibly move the ground up a wall or down past an entrance.
