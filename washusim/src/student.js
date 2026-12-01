@@ -187,7 +187,6 @@ export function createStudent(scene, sources, materials) {
   const hipOffset=new T.Vector3(), leanAxis=new T.Vector3(), leanRotation=new T.Quaternion();
   let inGarage=false;
   const projection=materials && studentShadow(materials,sources);
-  const surfaces=new Set();
   root.visible=false;
   ride.bike.visible=false;
   let selected=Object.keys(sources)[0],phase=0;
@@ -198,7 +197,6 @@ export function createStudent(scene, sources, materials) {
     model.traverse(mesh=>{
       if(!mesh.isMesh)return;
       mesh.receiveShadow=true;
-      surfaces.add(mesh.material);
       if (mesh.isSkinnedMesh) mesh.frustumCulled=false;
       // The hair cards already carry an alpha mask. Avoid coverage dithering on moving strands.
       if (mesh.material.alphaTest) mesh.material.alphaToCoverage=false;
@@ -224,7 +222,6 @@ export function createStudent(scene, sources, materials) {
     const spine=model.getObjectByName("RigSpine1");
     models[name]={model,mixer,actions,nativeSpeed,legs,bars,spine,head:model.getObjectByName("RigHead"),spineBeforeLean:spine.quaternion.clone()};
   }
-  ride.bike.traverse(part=>{ if(part.isMesh)surfaces.add(part.material); });
   return {
     root,
     get head() { return models[selected].head; },
@@ -263,9 +260,8 @@ export function createStudent(scene, sources, materials) {
       inGarage=indoor;
       layer.add(root,shadow,...contacts);
     },
-    setConditions(solar,cloud,reflection) {
+    setConditions(solar,cloud) {
       projection?.sun(solar,cloud);
-      for(const surface of surfaces) surface.envMapIntensity=reflection;
     },
     select(value) {
       selected=value==='female'?'female':'male';

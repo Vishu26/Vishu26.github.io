@@ -9,6 +9,25 @@ ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 
 
 class SurveySurfaceTest(unittest.TestCase):
+    def test_skylight_reaches_open_pavement_beside_a_bench(self):
+        campus = json.loads((ASSETS/'campus.json').read_text())
+        west, north, width, depth = campus['cover']
+        with Image.open(ASSETS/'walk-joints.png') as joints:
+            sky = joints.getchannel('A')
+            def visibility(x, z):
+                return sky.getpixel((int((x-west)*sky.width/width), int((z-north)*sky.height/depth)))
+            x, z, *_ = campus['benches'][0]
+            self.assertLess(visibility(x, z), 205)
+            self.assertGreater(visibility(x+3, z), 244)
+
+    def test_reflection_atlas_separates_open_sky_from_local_objects_in_both_seasons(self):
+        with Image.open(ASSETS/'materials/window-reflections.webp') as atlas:
+            mask = atlas.getchannel('A')
+            height = mask.height // 6
+            for row in (0, 1):
+                self.assertEqual(mask.getpixel((mask.width//2, row*height+3)), 0)
+                self.assertEqual(mask.getpixel((mask.width//2, (row+1)*height-4)), 255)
+
     def test_mallinckrodt_bus_wheels_stand_on_the_road_beside_the_waiting_pad(self):
         l,t,w,h = json.loads((ASSETS/'campus.json').read_text())['cover']
         with Image.open(ASSETS/'ground-cover.png') as cover:

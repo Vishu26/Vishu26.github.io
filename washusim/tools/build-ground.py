@@ -23,6 +23,57 @@ NX, NY = 4096, 2048
 DISTANCE_RANGE = 1.5
 
 
+def furniture_visibility(campus, size=(NX, NY)):
+    """Diffuse sky left visible at ground level under seats and beside stems."""
+    west, north, width, depth = campus["cover"]
+    nx, ny = size
+    sx, sz = width / nx, depth / ny
+    visible = np.ones((ny, nx), dtype=np.float32)
+
+    def patch(x, z, reach):
+        ix = min(nx, max(0, int((x - reach - west) / sx)))
+        iz = min(ny, max(0, int((z - reach - north) / sz)))
+        ex = max(0, min(nx, int((x + reach - west) / sx) + 1))
+        ez = max(0, min(ny, int((z + reach - north) / sz) + 1))
+        dx = (np.arange(ix, ex) + .5) * sx + west - x
+        dz = (np.arange(iz, ez)[:, None] + .5) * sz + north - z
+        return visible[iz:ez, ix:ex], dx, dz
+
+    def seat(x, z, yaw, span, across, height, solid):
+        target, dx, dz = patch(x, z, span / 2 + across + 4 * height)
+        u = np.cos(yaw) * dx - np.sin(yaw) * dz
+        v = np.sin(yaw) * dx + np.cos(yaw) * dz
+        # Integrate the cosine-weighted solid angle of the underside.
+        # The slat gaps still admit skylight even directly below a seat.
+        count = int(np.ceil(span / .25))
+        area = span * across / (count * 3)
+        covered = np.zeros_like(target)
+        for a in (np.arange(count) + .5) * span / count - span / 2:
+            for b in (-across / 3, 0, across / 3):
+                distance2 = height**2 + (u - a)**2 + (v - b)**2
+                covered += area * height**2 / (np.pi * distance2**2)
+        target *= 1 - solid * np.minimum(1, covered)
+
+    for x, z, yaw, span, *_ in campus["benches"]:
+        seat(x, z, yaw, span, .48, .42, .86)
+    for x, z in campus["tables"]:
+        seat(x, z, -.12, 1.8, .74, .71, .88)
+        for side in (-.67, .67):
+            seat(x + np.sin(-.12)*side, z + np.cos(-.12)*side, -.12, 1.82, .24, .42, .87)
+
+    def stem(x, z, radius):
+        target, dx, dz = patch(x, z, radius * 9)
+        distance = np.sqrt(dx*dx + dz*dz)
+        angle = np.arcsin(radius / np.maximum(radius, distance))
+        target *= 1 - angle / np.pi * np.clip(1 - (distance / (9 * radius))**2, 0, 1)
+
+    for x, z, kind, *_ in campus["trees"]:
+        stem(x, z, .06 if kind == 2 else .12 if kind in (1, 4, 6) else .21)
+    for x, z, *_ in campus["lamps"]:
+        stem(x, z, .105)
+    return Image.fromarray(np.rint(255 * visible).astype("uint8"))
+
+
 def build_surfaces(campus, sidewalks, osm):
     west, north, width, height = campus["cover"]
     extent = box(west, north, west + width, north + height).buffer(2)
@@ -260,7 +311,9 @@ if __name__ == "__main__":
     cli.add_argument("osm", type=Path)
     args = cli.parse_args()
     campus = json.loads((ASSETS / "campus.json").read_text())
-    walk_joints(campus).save(ASSETS / "walk-joints.png", optimize=True)
+    joints = walk_joints(campus)
+    joints.putalpha(furniture_visibility(campus, joints.size))
+    joints.save(ASSETS / "walk-joints.png", optimize=True)
     regions = build_surfaces(campus, json.loads(args.sidewalks.read_text()), ET.parse(args.osm).getroot())
     map_pavement(regions, campus["bounds"]).save(ASSETS / "map-paths.png", optimize=True)
     for filename, keys in (("ground-cover", ("walk", "road", "brick")), ("ground-detail", ("pavers", "mulch", "crosswalk"))):

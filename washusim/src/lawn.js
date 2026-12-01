@@ -82,15 +82,22 @@ export function closeLawn(scene, materials, compact) {
   mat.onBeforeCompile=s=>{
     s.uniforms.turfDormancy=surface.dormant;
     s.uniforms.turfSnow=snow;
+    s.uniforms.walkJoints={value:surface.joints};
+    s.uniforms.coverRegion={value:surface.region};
     s.vertexShader=`attribute vec4 lawnRoot;
       uniform float turfSnow;
+      uniform sampler2D walkJoints;
+      uniform vec4 coverRegion;
+      varying float groundVisibility;
       `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        groundVisibility=texture2D(walkJoints,(lawnRoot.xz-coverRegion.xy)/coverRegion.zw).a;
         float height=.62+fract(lawnRoot.w*19.674)*.80;
         float reach=1.-smoothstep(${radius-3}.,${radius}.,distance(cameraPosition,lawnRoot.xyz));
         mat2 turn=mat2(cos(lawnRoot.w),sin(lawnRoot.w),-sin(lawnRoot.w),cos(lawnRoot.w));
         transformed.xz=turn*position.xz+lawnRoot.xz;
         transformed.y=lawnRoot.y-.013+position.y*height*reach*(1.-turfSnow);`);
-    s.fragmentShader='uniform float turfDormancy;\n'+s.fragmentShader
+    s.fragmentShader='uniform float turfDormancy;varying float groundVisibility;\n'+s.fragmentShader
+      .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse*=groundVisibility;')
       .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=mix(vec3(1.),vec3(1.20,.88,.73),turfDormancy);')
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal*=faceDirection;nonPerturbedNormal=normal;');
   };

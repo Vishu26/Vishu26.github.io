@@ -111,6 +111,26 @@ export function vegetation(scene, data, tx,planters=[]) {
     };
     return mat;
   });
+  // Leaves transmit filtered light from their reverse side. The incoming
+  // light here already includes the engine's distance and shadow attenuation.
+  for(const mat of [canopy,arborLeaves,...flowers]){
+    const previous=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>`thin-leaf-${key}`;
+    mat.onBeforeCompile=(shader,renderer)=>{
+      previous.call(mat,shader,renderer);
+      const chunk='#include <lights_physical_pars_fragment>';
+      shader.fragmentShader=shader.fragmentShader.replace(chunk,chunk+`
+        #undef RE_Direct
+        void lightLeaf(IncidentLight light,vec3 p,vec3 n,vec3 eye,vec3 coat,PhysicalMaterial surface,inout ReflectedLight result){
+          RE_Direct_Physical(light,p,n,eye,coat,surface,result);
+          float back=max(0.,-dot(n,light.direction));
+          float forward=max(0.,-dot(eye,light.direction));
+          vec3 transmitted=surface.diffuseColor*vec3(.73,1.,.45);
+          result.directDiffuse+=light.color*transmitted*(.30+.73*forward*forward)*back*RECIPROCAL_PI;
+        }
+        #define RE_Direct lightLeaf`);
+    };
+  }
   const rng = seeded(714), obj = new T.Object3D(), sets = new Map(), batches = [];
   let dormant = false, prevX = Infinity, prevZ = Infinity;
   // Closely spaced conifers are clipped foundation plantings beside the paths.

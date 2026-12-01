@@ -6,7 +6,7 @@ import { stationCutGLSL, stationFloor } from './skinker.js';
 import { stairLayout } from './stairways.js';
 import { buildBowles } from './mallinckrodt.js';
 import { lawnSites } from './lawn.js';
-import { reflectionShader } from './reflections.js';
+import { addReflectionShader } from './reflections.js';
 
 // The two distance fields describe the surveyed pavement edges, planted beds and crossings.
 // Texture arrays keep all six scanned surfaces in a single terrain draw per tile.
@@ -109,7 +109,6 @@ export async function landscapeMaterial(m, tx, data, snow, reflections) {
       uniform float snow, wet, dormant;
       uniform sampler2D reflectionAtlas;
       uniform vec2 reflectionLight;
-      ${reflectionShader}
       ${track ? trackShader : ""}
 
       // Explicit UV gradients keep mip selection stable across material boundaries.
@@ -140,7 +139,7 @@ export async function landscapeMaterial(m, tx, data, snow, reflections) {
         float offset = abs(fract(position / pitch + .5) - .5) * pitch;
         return (1. - smoothstep(max(0.,halfWidth-.5*footprint), halfWidth+.5*footprint,offset))
              * min(1., 2.*halfWidth/footprint) * (1.-smoothstep(.22,.7,footprint/pitch));
-      }\n` + s.fragmentShader;
+      }\n` + addReflectionShader(s.fragmentShader);
     s.fragmentShader = s.fragmentShader.replace(
       "#include <map_fragment>",
       `${stationCutGLSL}
@@ -161,7 +160,7 @@ export async function landscapeMaterial(m, tx, data, snow, reflections) {
       float grassBlend=smoothstep(.27,.72,landNoise(siteXZ*.22));
       vec4 surface=groundSample(groundColor,c,d.rg,lawn,grassBlend,axes,dx,dy,ax,ay,false);
       vec4 nr=groundSample(groundNormal,c,d.rg,lawn,grassBlend,axes,dx,dy,ax,ay,true);
-      vec3 jointField=texture2D(walkJoints,siteUV).rgb;
+      vec4 jointField=texture2D(walkJoints,siteUV);
       vec2 phase=2.*jointField.rg-1.;
       float mapped=smoothstep(.12,.68,length(phase)), cycle=1.+3.*jointField.b;
       // Around zero, sin(phase) has a stable screen-space derivative across the seam.
@@ -252,6 +251,9 @@ export async function landscapeMaterial(m, tx, data, snow, reflections) {
       "#include <normal_fragment_maps>",
       "vec3 groundN=nr.xyz*2.-1.;groundN.xy*=mix(.32,.49,lawn)*(1.-.91*film);normal=normalize(tbn*groundN);",
     );
+    s.fragmentShader=s.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+      reflectedLight.indirectDiffuse*=jointField.a;
+      reflectedLight.indirectSpecular*=mix(.45,1.,jointField.a);`);
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       if(film>.025){
         vec3 eye=normalize(vViewPosition);
@@ -265,7 +267,7 @@ export async function landscapeMaterial(m, tx, data, snow, reflections) {
   };
   mat.customProgramCacheKey = () => `campus-ground-and-fields-v8-${Boolean(track)}`;
   m.terrain = mat;
-  return { wet, dormant, lawnSite:lawnSites(data,coverage.image,detail.image) };
+  return { wet, dormant, joints, region, lawnSite:lawnSites(data,coverage.image,detail.image) };
 }
 // Retain the survey triangles at foundations where an eight-metre approximation
 // would visibly move the ground up a wall or down past an entrance.

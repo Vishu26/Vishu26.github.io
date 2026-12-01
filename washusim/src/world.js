@@ -43,8 +43,6 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
   const camera = new T.PerspectiveCamera(69, 1, 0.12, 1800);
   camera.rotation.order = "YXZ";
   const { m, tx } = materials;
-  tx.sky.mapping = T.EquirectangularReflectionMapping;
-  scene.environment = tx.sky;
   materials.surface = await landscapeMaterial(m, tx, data, materials.snow,materials.reflections);
   const updateLawn=closeLawn(scene,materials,matchMedia("(pointer: coarse)").matches);
   const jubelLight=streamJubelDaylight();
@@ -464,7 +462,7 @@ export async function createWorld(view, onPosition, onLoss, onView=()=>{}, onNet
       campus.updateClock(conditions);
       campus.flags.weather(conditions.report);
       sky.update(conditions, materials, renderer, campus.trees);
-      student.setConditions(conditions.solar,conditions.report?.cloud??.13,m.campusStone.envMapIntensity);
+      student.setConditions(conditions.solar,conditions.report?.cloud??.13);
     },
     start(place, { renderNow = false, username = guestName(), online = true } = {}) {
       leaveGame();

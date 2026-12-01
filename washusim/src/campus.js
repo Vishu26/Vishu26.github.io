@@ -37,7 +37,7 @@ import { beaumontStage, isBeaumont } from './beaumont.js';
 import { mineralFinish, quarriedMasonry } from './stone-finishes.js';
 import { initialPhotoName, streamQuadPhotos } from './quad-detail.js';
 
-import { reflectionShader } from './reflections.js';
+import { addReflectionShader } from './reflections.js';
 
 function exteriorReflection(material,reflections,finish){
   material.onBeforeCompile=shader=>{
@@ -46,7 +46,7 @@ function exteriorReflection(material,reflections,finish){
       '#include <begin_vertex>\n meters=uv;');
     const steel=finish==='steel';
     shader.fragmentShader=`varying vec2 meters;
-      uniform sampler2D reflectionAtlas; uniform vec2 reflectionLight; ${reflectionShader}\n`+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      uniform sampler2D reflectionAtlas; uniform vec2 reflectionLight;\n`+addReflectionShader(shader.fragmentShader).replace('#include <opaque_fragment>',`
       vec3 eye=normalize(vViewPosition); float incidence=1.-abs(dot(eye,normal));
       vec3 pane=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
       float glassMip=clamp(log2(max(1.,length(vViewPosition)*.019))+.48,.48,3.);
@@ -72,8 +72,7 @@ function recessedGlass(material, reflections, {door=false,clear=false,sheets=fal
       "#include <begin_vertex>", "#include <begin_vertex>\n paneUV=uv;");
     shader.fragmentShader = `varying vec2 paneUV;
       uniform sampler2D reflectionAtlas;
-      uniform vec2 reflectionLight;
-      ${reflectionShader}\n` + shader.fragmentShader.replace(
+      uniform vec2 reflectionLight;\n` + addReflectionShader(shader.fragmentShader).replace(
       "#include <color_fragment>", `#include <color_fragment>
       vec2 uvDX=dFdx(paneUV),uvDY=dFdy(paneUV);
       vec3 posDX=-dFdx(vViewPosition),posDY=-dFdy(vViewPosition);
