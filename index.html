@@ -153,6 +153,37 @@
                             </tr>
                         </tbody>
                     </table>
+                    <section class="campus-feature" aria-labelledby="campus-feature-title">
+                        <div class="campus-feature-player">
+                            <video controls playsinline preload="none" width="1920" height="1080"
+                                poster="images/washu-walkthrough.jpg" aria-label="WashU Simulator demo with a ride past Graham Chapel, rain and snow at Olin Library, and sunset at Brookings Hall">
+                                <source src="images/washu-walkthrough.mp4" type="video/mp4" />
+                                <a href="images/washu-walkthrough.mp4">Watch the campus walkthrough</a>
+                            </video>
+                            <button type="button" hidden aria-label="Play the WashU Simulator demo"></button>
+                        </div>
+                        <div class="campus-feature-copy">
+                            <h2 id="campus-feature-title">WashU Simulator</h2>
+                            <p>WashU in a browser.</p>
+                            <div class="campus-feature-links">
+                                <a href="washusim/">Play simulator <span aria-hidden="true">→</span></a>
+                                <a href="images/washu-walkthrough.mp4" type="video/mp4">Watch in HD</a>
+                            </div>
+                        </div>
+                    </section>
+                    <script type="module">
+                        const player = document.querySelector(".campus-feature-player");
+                        const video = player.querySelector("video");
+                        const play = player.querySelector("button");
+                        video.controls = false;
+                        play.hidden = false;
+                        play.addEventListener("click", () => {
+                            play.hidden = true;
+                            video.controls = true;
+                            video.focus({ preventScroll: true });
+                            video.play().catch(() => { /* Native controls allow retry. */ });
+                        });
+                    </script>
                     <table style="
                                 width: 100%;
                                 border: 0px;
