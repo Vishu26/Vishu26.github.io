@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The UnNaturalist Dataset</title>
+<meta name="description" content="A benchmark for detecting AI-generated and manipulated biodiversity observations: full-image synthesis, targeted edits, and metadata counterfactuals over 1M images and 136k taxa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/favicon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<!-- ======================== header ======================== -->
+<div class="hero-band">
+  <div class="wrap">
+    <header class="hero">
+      <img class="logo" src="assets/unnat_logo.png" alt="The UnNaturalist logo: a butterfly half photographic, half polygonal, labeled real and fake">
+      <h1 class="wordmark">The <em>UnNaturalist</em> Dataset</h1>
+      <p class="subtitle">A Benchmark for Detecting AI&#8209;Generated and Manipulated Biodiversity Observations</p>
+
+      <!-- TODO: real author list + links -->
+      <p class="authors">Anonymous Authors</p>
+
+      <div class="links">
+        <!-- TODO: point these at the final artifacts -->
+        <a class="btn" href="#">&#128196; Paper</a>
+        <a class="btn" href="#">&#128187; Code</a>
+        <a class="btn" href="#">&#129303; Dataset</a>
+        <a class="btn ghost" href="#bibtex">BibTeX</a>
+      </div>
+    </header>
+
+    <!-- ======================== hero: edit showcase ======================== -->
+    <div class="compare" id="compare">
+      <img id="cmp-under" src="assets/hero/species_fake.jpg" alt="Edited biodiversity photograph">
+      <div class="cmp-top"><img id="cmp-top-img" src="assets/hero/species_real.jpg" alt="Genuine biodiversity photograph"></div>
+      <div class="cmp-line"></div>
+      <div class="cmp-handle">&#x2194;</div>
+      <span class="cmp-scen" id="cmp-scen">species swap</span>
+      <span class="cmp-tag left">genuine</span>
+      <span class="cmp-tag right">edited</span>
+    </div>
+    <p class="note center" id="cmp-cap" style="max-width:640px;margin:0 auto 0">Species swap &mdash; Little Bee&#8209;eaters become Blue&#8209;cheeked Bee&#8209;eaters (Qwen&#8209;Image&#8209;Edit).</p>
+  </div>
+</div>
+
+<!-- ======================== intro ======================== -->
+<div class="band">
+  <div class="wrap">
+    <p class="statement">&ldquo;Generative models can now fabricate convincing biodiversity observations.&rdquo;</p>
+
+    <p class="center">We introduce <b>The UnNaturalist Dataset</b> for training and benchmarking
+    observation verification, spanning full-image synthesis, instruction-guided edits, and
+    metadata counterfactuals over four source collections.</p>
+
+    <div class="stats">
+      <div class="stat"><b>508k</b><span>genuine photographs</span></div>
+      <div class="stat"><b>576k</b><span>synthetic &amp; edited images</span></div>
+      <div class="stat"><b>753k</b><span>metadata counterfactuals</span></div>
+      <div class="stat"><b>136k</b><span>taxa</span></div>
+    </div>
+
+    <div class="chips">
+      <span class="qchip">&rarr; <i>Euphonia laniirostris</i></span>
+      <span class="qchip">crimson throat patch</span>
+      <span class="qchip">+ <i>Calidris minuta</i></span>
+      <span class="qchip">boreal spruce forest</span>
+      <span class="qchip">heavy rain</span>
+      <span class="qchip">doubled petals</span>
+      <span class="qchip">red sand desert</span>
+      <span class="qchip">4,100 km out of range</span>
+      <span class="qchip">135 days out of season</span>
+      <span class="qchip">claimed endangered</span>
+    </div>
+  </div>
+</div>
+
+<!-- ======================== game ======================== -->
+<div class="band tint">
+  <div class="wrap">
+    <section id="game">
+      <h2 style="text-align:center">Genuine or synthetic?</h2>
+      <p class="center muted" style="font-size:15px">Test images drawn from the benchmark. Classify each before you scroll on.</p>
+      <div class="game-card">
+        <div id="game-play">
+          <div class="frame"><img id="game-img" src="" alt="Is this biodiversity photograph genuine or AI-generated?"></div>
+          <div class="game-row">
+            <button class="gbtn real" id="btn-real">Genuine</button>
+            <button class="gbtn fake" id="btn-fake">Fake</button>
+          </div>
+          <div class="game-fb" id="game-feedback">&nbsp;</div>
+          <div class="game-next"><button class="gbtn next" id="btn-next" style="visibility:hidden">Next &rarr;</button></div>
+          <div id="game-progress" class="game-dots"></div>
+        </div>
+        <div id="game-end">
+          <p id="game-end-text"></p>
+          <button class="gbtn" id="btn-again">Play again</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== tasks ======================== -->
+<div class="band">
+  <div class="wrap">
+    <figure>
+      <img src="assets/teaser_edits.png" alt="Genuine observations beside full syntheses and five instruction-edit scenarios for a bird and a flowering plant">
+      <figcaption>Every genuine observation is paired with a full synthesis and with targeted edits that change what
+      the record documents.</figcaption>
+    </figure>
+
+    <section id="tasks">
+      <span class="kicker">The benchmark</span>
+      <h2>Three tiers of manipulation</h2>
+      <div class="tierlist">
+        <div class="tier">
+          <span class="tno">UnNat-T1</span>
+          <h3>Full synthesis</h3>
+          <p><b>376k images</b> from TaxaAdapter, SD3.5 Large, and FLUX.3, conditioned on captions of paired real photos.</p>
+        </div>
+        <div class="tier">
+          <span class="tno">UnNat-T2</span>
+          <h3>Instruction edits</h3>
+          <p><b>100k instruction-guided edits</b> by Qwen-Image-Edit and FLUX.3, with released edit masks: species swaps, trait edits, insertions, habitat and weather swaps.</p>
+        </div>
+        <div class="tier">
+          <span class="tno">UnNat-T3</span>
+          <h3>Metadata counterfactuals</h3>
+          <p><b>753k records</b> whose photograph is untouched and exactly one claimed field&mdash;species, location, or date&mdash;is altered.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== data ======================== -->
+<div class="band tint-green">
+  <div class="wrap">
+    <section id="data">
+      <span class="kicker">Source data</span>
+      <h2>Genuine observations, stratified for diversity</h2>
+      <p>Genuine photographs are drawn from CrypticBio, EOL, BIOSCAN-1M, and iNaturalist, with sampling
+      stratified over taxonomy, geography, climate band, season, and year.</p>
+      <figure>
+        <img src="assets/strata.png" alt="Stratified sampling of real images: example photographs, geographic coverage, stratum distributions and species concentration">
+      </figure>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== examples ======================== -->
+<div class="band">
+  <div class="wrap">
+    <section id="examples">
+      <span class="kicker">Gallery</span>
+      <h2>Qualitative examples</h2>
+      <div class="cols">
+        <figure>
+          <img src="assets/appx_t1_examples.png" alt="Genuine photographs and full syntheses from three generators across eight species">
+          <figcaption>Full syntheses conditioned on captions of genuine photographs of the same species.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/appx_t2_examples.png" alt="Source photographs and instruction edits across five scenarios with mask contours">
+          <figcaption>Instruction-guided edits beside their source photographs; released edit masks outlined.</figcaption>
+        </figure>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== results ======================== -->
+<div class="band tint">
+  <div class="wrap">
+    <section id="results">
+      <span class="kicker">Leaderboard</span>
+      <h2>Results</h2>
+
+      <h3>Fakes lie interior to the real manifold</h3>
+      <p>In frozen DINOv3 and BioCLIP&#8209;2 embedding spaces, a fake's cosine similarity to its nearest
+      genuine image nearly matches that between neighboring genuine images (0.78 vs. 0.83 for
+      BioCLIP&#8209;2), and the lower tails of the two class distributions coincide. Used directly as a
+      detection score, nearest-genuine cosine reaches at most 71 AUC: authenticity is not separable in
+      frozen embedding space and must be learned.</p>
+      <figure>
+        <img src="assets/cosine.png" alt="Overlapping distributions of cosine similarity to the nearest genuine photograph for genuine and fake images, in DINOv3 and BioCLIP-2 embedding spaces">
+        <figcaption>Cosine similarity of each test image to its nearest genuine photograph on the unseen-taxa test split.
+        Dashed lines mark class means; the class distributions overlap in both embedding spaces.</figcaption>
+      </figure>
+
+      <h3>Trained probes</h3>
+      <p>Shallow MLP probes on frozen backbones trained on UnNat reach <b>96.9%</b> accuracy on full synthesis and
+      <b>83.9%</b> on instruction edits (unseen taxa), but holding out an entire generator family at training
+      time drops SigLIP2 to <b>66.9 AUC</b>.</p>
+
+      <h3>Image authenticity</h3>
+      <div class="legend">
+        <span class="chip"><span class="dot gp"></span>General-purpose pretraining</span>
+        <span class="chip"><span class="dot bio"></span>Biodiversity pretraining</span>
+      </div>
+      <div class="tablewrap">
+      <table class="lb">
+        <thead>
+          <tr><th>Backbone</th><th>T1 Acc.</th><th>T1 AUC</th><th>T2 Acc.</th><th>T2 AUC</th><th>Mean Acc.</th><th>Mean AUC</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="model"><span class="rowchip gp"></span>SigLIP2 ViT-L/16</td><td class="best">96.9</td><td class="best">99.6</td><td class="best">83.9</td><td class="best">92.9</td><td class="best">90.2</td><td class="best">96.0</td></tr>
+          <tr><td class="model"><span class="rowchip gp"></span>TIPSv2 L/14</td><td>96.5</td><td class="best">99.6</td><td>83.2</td><td class="best">92.9</td><td>89.9</td><td>95.9</td></tr>
+          <tr><td class="model"><span class="rowchip gp"></span>DINOv3 ViT-L/16</td><td>95.0</td><td>99.0</td><td>83.3</td><td>91.7</td><td>89.0</td><td>95.0</td></tr>
+          <tr><td class="model"><span class="rowchip bio"></span>BioCLIP-2 ViT-L/14</td><td>91.8</td><td>97.6</td><td>80.5</td><td>88.6</td><td>86.3</td><td>93.0</td></tr>
+          <tr><td class="model"><span class="rowchip bio"></span>ProM3E (TaxaBind ViT-B/16)</td><td>86.0</td><td>93.7</td><td>74.4</td><td>82.8</td><td>80.0</td><td>88.0</td></tr>
+          <tr><td class="model"><span class="rowchip bio"></span>MegaDescriptor-L</td><td>83.0</td><td>90.9</td><td>70.0</td><td>77.7</td><td>76.2</td><td>83.9</td></tr>
+          <tr><td class="model"><span class="rowchip bio"></span>EVA-02-L iNat21</td><td>82.8</td><td>90.7</td><td>73.4</td><td>82.0</td><td>78.5</td><td>86.4</td></tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h3>Observation-level verification</h3>
+      <div class="legend">
+        <span class="chip"><span class="dot gp"></span>Vision + metadata</span>
+        <span class="chip"><span class="dot meta"></span>Metadata only</span>
+      </div>
+      <div class="tablewrap">
+      <table class="lb">
+        <thead>
+          <tr><th>Model</th><th>Acc.</th><th>AUC</th><th>Range</th><th>Season</th><th>Cryptic</th><th>Endang.</th><th>Invasive</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="model"><span class="rowchip gp"></span>BioCLIP-2 + GT-Loc + Climplicit</td><td class="best">85.3</td><td class="best">92.5</td><td class="best">95.4</td><td>71.1</td><td class="best">83.6</td><td class="best">99.9</td><td class="best">99.7</td></tr>
+          <tr><td class="model"><span class="rowchip gp"></span>SigLIP2 + GT-Loc + Climplicit</td><td>83.0</td><td>89.8</td><td class="best">95.4</td><td class="best">74.1</td><td>73.9</td><td>99.8</td><td>99.4</td></tr>
+          <tr><td class="model"><span class="rowchip gp"></span>DINOv3 + GT-Loc + Climplicit</td><td>82.8</td><td>89.7</td><td>95.2</td><td>72.1</td><td>74.2</td><td>99.7</td><td>99.4</td></tr>
+          <tr><td class="model"><span class="rowchip meta"></span>No image (TaxaBind + Climplicit)</td><td>81.1</td><td>87.8</td><td>93.3</td><td>65.7</td><td>71.3</td><td>99.5</td><td>98.9</td></tr>
+          <tr><td class="model"><span class="rowchip meta"></span>Occurrence prior</td><td>49.2</td><td>47.5</td><td>49.9</td><td>51.3</td><td>45.3</td><td>52.0</td><td>37.2</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="note">Accuracy and AUC (%) on unseen taxa. Best per column in bold.</p>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== screening ======================== -->
+<div class="band">
+  <div class="wrap">
+    <section id="screening">
+      <span class="kicker">Screening</span>
+      <h2>What evades review?</h2>
+      <p>At a 0.1% false-positive rate, recall falls to 40.1% on instruction edits and 36.7% on metadata
+      counterfactuals &mdash; and the records that evade review lie just beyond species&rsquo; documented
+      ranges and activity windows.</p>
+      <div class="cols">
+        <figure><img src="assets/screening.png" alt="ROC curves and precision-recall at 1% prevalence for the best model per tier"></figure>
+        <figure><img src="assets/consequences.png" alt="Fraction of out-of-range counterfactuals evading review by displacement distance, and evasion by scenario"></figure>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== analysis ======================== -->
+<div class="band tint-green">
+  <div class="wrap">
+    <section id="analysis">
+      <span class="kicker">Analysis</span>
+      <h2>Representation analysis</h2>
+      <p>Frozen representations are organized by image content and acquisition source, not authenticity
+      &mdash; synthetic and edited images interleave with genuine photographs throughout the embedding space.</p>
+      <figure>
+        <img src="assets/appx_umap.png" alt="UMAP of frozen DINOv3 and BioCLIP-2 embeddings colored by taxonomic group, source dataset, and generators">
+      </figure>
+    </section>
+  </div>
+</div>
+
+<!-- ======================== bibtex ======================== -->
+<div class="band">
+  <div class="wrap">
+    <section id="bibtex">
+      <span class="kicker">Citation</span>
+      <h2>BibTeX</h2>
+      <pre class="bibtex">@misc{unnaturalist2027,
+  title  = {The UnNaturalist Dataset: A Benchmark for Detecting AI-Generated
+            and Manipulated Biodiversity Observations},
+  author = {Anonymous Authors},
+  year   = {2027}
+}</pre>
+    </section>
+  </div>
+</div>
+
+<footer>
+  <img class="flogo" src="assets/unnat_logo.png" alt="">
+  The UnNaturalist Dataset
+</footer>
+
+</main>
+<script src="hero.js"></script>
+<script src="game_data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
