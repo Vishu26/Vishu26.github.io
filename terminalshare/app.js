@@ -1,3 +1,4 @@
+import {archive,walk} from './tar.js'
 const $ = selector => document.querySelector(selector)
 const relay = ['localhost','127.0.0.1'].includes(location.hostname) ? `http://127.0.0.1:${sessionStorage.localPort || 8787}` : 'https://terminalshare.terminalshare.workers.dev'
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('')
@@ -5,18 +6,44 @@ const state = text => $('#state').textContent = '● ' + text
 const drop = $('#drop')
 drop.onclick = () => $('#pick').click()
 $('#pick').onchange = e => share(e.target.files[0])
+$('#folder').onclick = () => $('#directory').click()
+$('#directory').onchange = e => {
+  const entries = Array.from(e.target.files,file=>({file,path:file.webkitRelativePath}))
+  e.target.value = ''
+  prepareFolder(entries)
+}
+async function prepareFolder(entries) {
+  state('READING FOLDER')
+  drop.disabled = $('#folder').disabled = $('#receiveMode').disabled = true
+  try {
+    const folder = archive(await entries)
+    await share(folder,true)
+  } catch (error) {
+    state('IDLE')
+    $('#hint').textContent = `Folder unavailable: ${error.message}`
+    drop.disabled = $('#folder').disabled = $('#receiveMode').disabled = false
+  }
+}
 window.ondragover = e => { e.preventDefault(); drop.classList.add('over') }
 window.ondragleave = () => drop.classList.remove('over')
 window.ondrop = e => {
   e.preventDefault()
   drop.classList.remove('over')
-  if (!drop.hidden && !$('#sending').hidden) share(e.dataTransfer.files[0])
+  if (drop.disabled || drop.hidden || $('#sending').hidden) return
+  if (e.dataTransfer.files.length !== 1) {
+    $('#hint').textContent = 'Drop one file or folder at a time.'
+    return
+  }
+  const entry = e.dataTransfer.items[0]?.webkitGetAsEntry?.()
+  if (entry?.isDirectory) prepareFolder(walk(entry))
+  else share(e.dataTransfer.files[0])
 }
 
-async function share(file) {
+async function share(file,folder=false) {
   if (!file) return
   $('#receiveMode').disabled = true
   drop.hidden = true
+  $('#folder').hidden = $('#folderInfo').hidden = true
   $('#hint').hidden = true
   $('#panel').hidden = false
   $('#filename').textContent = file.name
@@ -41,7 +68,8 @@ async function share(file) {
   }
   function connect() {
     state('CONNECTING')
-    const ws = socket = new WebSocket(`${relay.replace(/^http/,'ws')}/send?key=${secret}&size=${file.size}`)
+    const suffix = folder ? `&archive=${encodeURIComponent(name)}` : ''
+    const ws = socket = new WebSocket(`${relay.replace(/^http/,'ws')}/send?key=${secret}&size=${file.size}${suffix}`)
     ws.onopen = () => {
       delay = 500
       $('#links').hidden = false
@@ -77,9 +105,12 @@ async function share(file) {
   connect()
 }
 
-function largeCommand(base) {
+function largeCommand(base,folder=false) {
   // Quote the path once and restrict the URL component to safe filename characters.
-  return `(set -eo pipefail; f='/path/to/file'; n=$(wc -c < "$f"); n=$((n+0)); b=\${f##*/}; b=\${b//[^a-zA-Z0-9_.-]/_}; for ((i=0; i<n || i==0; i+=8388608)); do dd if="$f" bs=1048576 skip=$((i/1048576)) count=8 | curl -fsS -X PUT --data-binary @- "${base}/$n/$i/$b"; done)`
+  const source = folder
+    ? `d='/path/to/folder'; d=$(cd -- "$d" && pwd -P); test "$d" != /; b=\${d##*/}; f=$(mktemp); trap 'rm -f -- "$f"' EXIT; tar -cf "$f" -C "$(dirname "$d")" "./$b"; b="$b.tar"`
+    : `f='/path/to/file'; b=\${f##*/}`
+  return `(set -eo pipefail; ${source}; n=$(wc -c < "$f"); n=$((n+0)); b=\${b//[^a-zA-Z0-9_.-]/_}; for ((i=0; i<n || i==0; i+=8388608)); do dd if="$f" bs=1048576 skip=$((i/1048576)) count=8 | curl -fsS -X PUT --data-binary @- "${base}/$n/$i/$b"; done)`
 }
 
 $('#receiveMode').onclick = async () => {
@@ -98,11 +129,16 @@ $('#receiveMode').onclick = async () => {
   document.body.append(frame)
   let ws, retry, stopped = false, delay = 500, started = 0, current
   function update() {
-    command.value = $('#large').checked ? largeCommand(base) : `curl -fgS -T '/path/to/file' '${base}/0/0/'`
-    command.rows = $('#large').checked ? 9 : 4
+    const folder = $('#remoteFolder').checked
+    $('#placeholder').textContent = folder ? '/path/to/folder' : '/path/to/file'
+    $('#largeOption').hidden = folder
+    $('#folderNote').hidden = !folder
+    command.value = folder || $('#large').checked ? largeCommand(base,folder) : `curl -fgS -T '/path/to/file' '${base}/0/0/'`
+    command.rows = folder ? 12 : $('#large').checked ? 9 : 4
     $('#copyCommand').textContent = 'Copy command'
   }
   $('#large').onchange = update
+  $('#remoteFolder').onchange = update
   $('#copyCommand').onclick = async () => {
     try {
       await navigator.clipboard.writeText(command.value)

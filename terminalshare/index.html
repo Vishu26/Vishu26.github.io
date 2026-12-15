@@ -30,7 +30,8 @@
   button[aria-pressed=false] { background:black; color:white; border:1px solid #888 }
   textarea { display:block; width:100%; margin:1em auto; padding:.8em; background:#111; color:#eee; font:14px/1.5 monospace; overflow-wrap:anywhere }
   #receivePanel { max-width:680px }
-  #receivePanel small { color:#ccc; display:block }
+  #receivePanel small:not([hidden]) { color:#ccc; display:block }
+  #folderInfo { color:#ccc }
   #history { list-style:none; padding:0; text-align:left; font-size:.9em; max-height:12em; overflow:auto }
   #history li { padding:.5em; border-bottom:1px dashed #555 }
   #history li::before { content:'↓ '; color:#8fffc3 }
@@ -70,8 +71,10 @@
   <section id="receivePanel" hidden>
     <strong id="incoming" role="status">Connecting…</strong>
     <div id="options" hidden>
-      <p>Replace <code>/path/to/file</code> with the remote file path.</p>
-      <label><input type="checkbox" id="large"> Large file (Bash + curl, 8 MiB chunks)</label>
+      <p>Replace <code id="placeholder">/path/to/file</code> with the remote path.</p>
+      <label><input type="checkbox" id="remoteFolder"> Folder (.tar)</label>
+      <label id="largeOption"><input type="checkbox" id="large"> Large file (Bash + curl, 8 MiB chunks)</label>
+      <small hidden id="folderNote">Bash, tar and curl. Includes hidden files. Needs temporary disk space for one archive on the remote machine. The command removes it afterwards.</small>
       <textarea readonly id="command" rows="4" aria-label="Terminal upload command"></textarea>
       <button id="copyCommand">Copy command</button>
       <small>Reuse this command for one file at a time. Keep it private. Switch to Send or close the tab to revoke it.</small>
@@ -85,9 +88,12 @@
   <div id="sending">
   <section>
     <input hidden type="file" id="pick">
+    <input hidden type="file" id="directory" webkitdirectory multiple>
     <button id="drop">Choose a file</button>
+    <button id="folder">Choose a folder</button>
     <span id="state" role="status">● IDLE</span>
-    <p id="hint">or drop a file anywhere on this page</p>
+    <p id="hint">or drop a file or folder anywhere on this page</p>
+    <small id="folderInfo">Folders download as .tar archives. Check for hidden files before sharing. Folder pickers may omit empty directories.</small>
   </section>
   <section hidden id="panel">
     <strong id="filename"></strong>
@@ -105,5 +111,5 @@
   </div>
   <footer><a href="https://vishu26.github.io/">vishu26</a> · inspired by <a href="https://temp.sh/">temp.sh</a></footer>
 </main>
-<script type="module" src="./app.js?v=3"></script>
+<script type="module" src="./app.js?v=4"></script>
 </html>
