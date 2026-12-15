@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TerminalShare | Live file sharing</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="./terminalshare.svg">
 <style>
   * { box-sizing:border-box }
   body { margin:40px auto; width:min(94%,840px); background:#000; color:#fff; text-align:center; font:clamp(15px,2.5vw,18px)/1.45 'Lucida Console',monospace }
@@ -30,6 +31,9 @@
   textarea { display:block; width:100%; margin:1em auto; padding:.8em; background:#111; color:#eee; font:14px/1.5 monospace; overflow-wrap:anywhere }
   #receivePanel { max-width:680px }
   #receivePanel small { color:#ccc; display:block }
+  #history { list-style:none; padding:0; text-align:left; font-size:.9em; max-height:12em; overflow:auto }
+  #history li { padding:.5em; border-bottom:1px dashed #555 }
+  #history li::before { content:'↓ '; color:#8fffc3 }
 </style>
 <main>
   <header>
@@ -70,11 +74,12 @@
       <label><input type="checkbox" id="large"> Large file (Bash + curl, 8 MiB chunks)</label>
       <textarea readonly id="command" rows="4" aria-label="Terminal upload command"></textarea>
       <button id="copyCommand">Copy command</button>
-      <small>Keep this command private. It allows one upload to this browser.</small>
+      <small>Reuse this command for one file at a time. Keep it private. Switch to Send or close the tab to revoke it.</small>
     </div>
     <p id="received"></p><progress hidden id="inProgress"></progress>
-    <div><button id="cancel">Cancel</button></div>
-    <p>Keep this tab open. Your browser will start the download when the upload begins.</p>
+    <div><button id="cancel" hidden>Cancel file</button></div>
+    <ul id="history" aria-label="Received this session" aria-live="polite"></ul>
+    <p>Keep this tab open. If prompted, allow multiple downloads.</p>
     <small>Use large-file mode for files over 90 MB. Cloudflare relays the data without hosting a copy.</small>
   </section>
   <div id="sending">
@@ -100,5 +105,5 @@
   </div>
   <footer><a href="https://vishu26.github.io/">vishu26</a> · inspired by <a href="https://temp.sh/">temp.sh</a></footer>
 </main>
-<script type="module" src="./app.js?v=2"></script>
+<script type="module" src="./app.js?v=3"></script>
 </html>

@@ -82,7 +82,6 @@ function largeCommand(base) {
   return `(set -eo pipefail; f='/path/to/file'; n=$(wc -c < "$f"); n=$((n+0)); b=\${f##*/}; b=\${b//[^a-zA-Z0-9_.-]/_}; for ((i=0; i<n || i==0; i+=8388608)); do dd if="$f" bs=1048576 skip=$((i/1048576)) count=8 | curl -fsS -X PUT --data-binary @- "${base}/$n/$i/$b"; done)`
 }
 
-$('#sendMode').onclick = () => { if ($('#sending').hidden) location.reload() }
 $('#receiveMode').onclick = async () => {
   $('#sending').hidden = true
   $('#receivePanel').hidden = false
@@ -92,9 +91,12 @@ $('#receiveMode').onclick = async () => {
   const secret = hex(crypto.getRandomValues(new Uint8Array(32)))
   const id = hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)))
   const base = `${relay}/r/${id}`
-  const ws = new WebSocket(`${relay.replace(/^http/,'ws')}/receive?key=${secret}`)
   const status = $('#incoming'), bar = $('#inProgress'), command = $('#command')
-  let finished = false, started = 0
+  const frame = document.createElement('iframe')
+  frame.hidden = true
+  frame.title = 'Incoming download'
+  document.body.append(frame)
+  let ws, retry, stopped = false, delay = 500, started = 0, current
   function update() {
     command.value = $('#large').checked ? largeCommand(base) : `curl -fgS -T '/path/to/file' '${base}/0/0/'`
     command.rows = $('#large').checked ? 9 : 4
@@ -107,42 +109,59 @@ $('#receiveMode').onclick = async () => {
       $('#copyCommand').textContent = 'Copied!'
     } catch { command.select() }
   }
-  $('#cancel').onclick = () => {
-    ws.close()
+  $('#sendMode').onclick = () => {
+    stopped = true
+    clearTimeout(retry)
+    ws?.close()
     location.reload()
   }
-  ws.onopen = () => {
-    status.textContent = 'Waiting for the remote terminal'
-    update()
-    $('#options').hidden = false
+  $('#cancel').onclick = () => {
+    if (current && ws.readyState === WebSocket.OPEN) ws.send(`cancel:${current.token}`)
   }
-  function finish(text) {
-    finished = true
-    status.textContent = text
-    $('#options').hidden = bar.hidden = true
+  function finish(done) {
+    if (!current) return
+    const item = document.createElement('li')
+    item.textContent = `${done ? 'Received' : 'Interrupted'}: ${current.name}`
+    $('#history').prepend(item)
+    current = null
+    status.textContent = 'Ready to receive'
+    $('#cancel').hidden = bar.hidden = true
     $('#received').textContent = ''
-    $('#cancel').textContent = 'New transfer'
   }
-  ws.onclose = () => { if (!finished) finish('Connection lost. Start a new transfer.') }
-  ws.onmessage = ({data}) => {
+  function connect() {
+    ws = new WebSocket(`${relay.replace(/^http/,'ws')}/receive?repeat=1&key=${secret}`)
+    ws.onopen = () => {
+      delay = 500
+      status.textContent = 'Ready to receive'
+      $('#options').hidden = false
+    }
+    ws.onclose = () => {
+      if (stopped) return
+      finish(false)
+      status.textContent = 'Offline. Reconnecting with the same command…'
+      retry = setTimeout(connect,delay)
+      delay = Math.min(30000,delay*2)
+    }
+    ws.onmessage = message
+  }
+  function message({data}) {
     const m = JSON.parse(data)
-    if ('done' in m) return finish(m.done ? 'Transfer sent to your browser. Check Downloads.' : 'Transfer interrupted. Please retry.')
+    if ('done' in m) return finish(m.done)
     if ('name' in m) {
-      $('#options').hidden = true
+      current = m
+      $('#cancel').hidden = false
       status.textContent = `Receiving ${m.name}`
       bar.max = m.size || 1
       bar.value = 0
       bar.hidden = false
       started = performance.now()
-      const frame = document.createElement('iframe')
-      frame.hidden = true
-      frame.title = 'Incoming download'
-      frame.src = `${relay}/take/${secret}`
-      document.body.append(frame)
+      frame.src = `${relay}/take/${secret}?file=${m.token}`
     } else {
       bar.value = m.received
       const rate = m.received * 1000 / Math.max(performance.now()-started,1)
       $('#received').textContent = `${Math.floor(100*bar.position)}% · ${(rate/1048576).toFixed(1)} MiB/s · ${Math.ceil((bar.max-m.received)/rate)} s left`
     }
   }
+  update()
+  connect()
 }
