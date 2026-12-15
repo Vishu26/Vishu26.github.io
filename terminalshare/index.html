@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerminalShare | Live file sharing</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:40px auto; width:min(94%,840px); background:#000; color:#fff; text-align:center; font:clamp(15px,2.5vw,18px)/1.45 'Lucida Console',monospace }
+  h1 { margin:0; font:inherit }
+  pre { margin:0 auto; font: min(1.92vw,17px)/1 monospace; white-space:pre; width:fit-content; padding:.65em .8em; border-block:.55em solid #999; border-image:repeating-linear-gradient(135deg,#aaa 0 1px,#222 1px 3px) 8 }
+  h2 { font-size:1.1em; margin:1.7em 0 .5em }
+  a,footer,#state { color:#aaa }
+  a:hover { color:white }
+  button,input { font:inherit; font-size:.9em; border-radius:0; padding:.3em .6em; max-width:100% }
+  button { cursor:pointer; color:black; background:#ddd; border:2px outset #eee; margin:.25em }
+  button:hover,button.over { background:white; outline:1px dashed white; outline-offset:3px }
+  button:active { border-style:inset }
+  #url { background:black; color:white; border:1px solid #888; width:min(100%,660px); margin-bottom:.6em }
+  progress { width:min(100%,440px); accent-color:white }
+  section { margin:1.6em auto; overflow-wrap:anywhere }
+  #state,footer { font-size:.85em }
+  footer { margin-top:2.5em }
+</style>
+<main>
+  <h1 aria-label="TerminalShare"><pre aria-hidden="true">█████ █████ ████  █   █ ███ █   █  ███  █     ░ █████ █   █  ███  ████  █████
+  █   █     █   █ ██ ██  █  ██  █ █   █ █     ░ █     █   █ █   █ █   █ █
+  █   ████  ████  █ █ █  █  █ █ █ █████ █     ░ █████ █████ █████ ████  ████
+  █   █     █  █  █   █  █  █  ██ █   █ █     ░     █ █   █ █   █ █  █  █
+  █   █████ █   █ █   █ ███ █   █ █   █ █████ ░ █████ █   █ █   █ █   █ █████</pre></h1>
+  <p><i>~ drop here, curl there ~</i></p>
+  <section>
+    <input hidden type="file" id="pick">
+    <button id="drop">Choose a file</button>
+    <span id="state" role="status">● IDLE</span>
+    <p id="hint">or drop a file anywhere on this page</p>
+  </section>
+  <section hidden id="panel">
+    <strong id="filename"></strong>
+    <p id="note"></p><progress hidden></progress>
+    <div id="links" hidden>
+      <input readonly aria-label="Download link" id="url">
+      <nav><button>Copy link</button><button>Copy curl</button><button>Copy wget</button></nav>
+    </div>
+    <button id="stop">Stop sharing</button>
+  </section>
+  <h2>How it works</h2>
+  <p>Copy the curl or wget command and run it on the other machine.</p>
+  <p>Keep this tab open and your device awake.<br>Anyone with the link can download until you stop sharing.</p>
+  <p>File data passes through Cloudflare only when requested.</p>
+  <footer><a href="https://vishu26.github.io/">vishu26</a> · inspired by <a href="https://temp.sh/">temp.sh</a></footer>
+</main>
+<script type="module" src="./app.js"></script>
+</html>
