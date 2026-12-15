@@ -6,8 +6,13 @@
 <style>
   * { box-sizing:border-box }
   body { margin:40px auto; width:min(94%,840px); background:#000; color:#fff; text-align:center; font:clamp(15px,2.5vw,18px)/1.45 'Lucida Console',monospace }
-  h1 { margin:0; font:inherit }
-  pre { margin:0 auto; font: min(1.92vw,17px)/1 monospace; white-space:pre; width:fit-content; padding:.65em .8em; border-block:.55em solid #999; border-image:repeating-linear-gradient(135deg,#aaa 0 1px,#222 1px 3px) 8 }
+  h1 { margin:0 auto; max-width:760px; padding:18px 0; border-block:1px dashed #666 }
+  svg { display:block; width:100%; fill:currentColor }
+  header p { margin:1.2em auto .6em; text-wrap:balance }
+  .perks { display:flex; justify-content:center; flex-wrap:wrap; gap:.4em 1.4em; font-size:.87em; color:#ddd }
+  .perks span::before { content:'+ '; color:#8fffc3 }
+  #hint { margin:.45em 0; color:#bbb; font-size:.9em }
+  main > p { max-width:62ch; margin:1em auto; text-wrap:pretty }
   h2 { font-size:1.1em; margin:1.7em 0 .5em }
   a,footer,#state { color:#aaa }
   a:hover { color:white }
@@ -20,14 +25,59 @@
   section { margin:1.6em auto; overflow-wrap:anywhere }
   #state,footer { font-size:.85em }
   footer { margin-top:2.5em }
+  button[aria-pressed=true] { background:#8fffc3 }
+  button[aria-pressed=false] { background:black; color:white; border:1px solid #888 }
+  textarea { display:block; width:100%; margin:1em auto; padding:.8em; background:#111; color:#eee; font:14px/1.5 monospace; overflow-wrap:anywhere }
+  #receivePanel { max-width:680px }
+  #receivePanel small { color:#ccc; display:block }
 </style>
 <main>
-  <h1 aria-label="TerminalShare"><pre aria-hidden="true">█████ █████ ████  █   █ ███ █   █  ███  █     ░ █████ █   █  ███  ████  █████
-  █   █     █   █ ██ ██  █  ██  █ █   █ █     ░ █     █   █ █   █ █   █ █
-  █   ████  ████  █ █ █  █  █ █ █ █████ █     ░ █████ █████ █████ ████  ████
-  █   █     █  █  █   █  █  █  ██ █   █ █     ░     █ █   █ █   █ █  █  █
-  █   █████ █   █ █   █ ███ █   █ █   █ █████ ░ █████ █   █ █   █ █   █ █████</pre></h1>
-  <p><i>~ drop here, curl there ~</i></p>
+  <header>
+    <h1 aria-label="TerminalShare">
+      <svg viewBox="0 0 118 11" aria-hidden="true" fill-rule="evenodd">
+        <defs>
+          <path id="E" d="M0 0H7V2H2V3.5H6V5.5H2V7H7V9H0Z"/>
+          <path id="R" d="M0 0H6V1H7V5H5V6H6V7H7V9H5V8H4V7H3V6H2V9H0ZM2 2V4H5V2Z"/>
+          <path id="A" d="M0 9V2H1V1H2V0H5V1H6V2H7V9H5V6H2V9ZM2 2V4H5V2Z"/>
+        </defs>
+        <path fill="#8fffc3" d="M0 1H2V2H3V3H4V4H5V7H4V8H3V9H2V10H0V8H1V7H2V6H3V5H2V4H1V3H0ZM5 9H11V11H5Z"/>
+        <g transform="translate(14 1)">
+          <path d="M0 0H7V2H4.5V9H2.5V2H0Z"/>
+          <use href="#E" x="8"/><use href="#R" x="16"/>
+          <path d="M24 9V0H26V2H27V4H28V2H29V0H31V9H29V5H28V7H27V5H26V9Z"/>
+          <path d="M32 0H38V2H36V7H38V9H32V7H34V2H32Z"/>
+          <path d="M39 9V0H41V2H42V3H43V5H44V0H46V9H44V7H43V6H42V4H41V9Z"/>
+          <use href="#A" x="47"/><path d="M55 0H57V7H62V9H55Z"/>
+        </g>
+        <g transform="translate(79 1)" fill="#8fffc3">
+          <path d="M1 0H7V2H2V3.5H6V4.5H7V8H6V9H0V7H5V5.5H1V4.5H0V1H1Z"/>
+          <path d="M8 0H10V3.5H13V0H15V9H13V5.5H10V9H8Z"/>
+          <use href="#A" x="16"/><use href="#R" x="24"/><use href="#E" x="32"/>
+        </g>
+      </svg>
+    </h1>
+    <p>Stream a file between your browser and a remote terminal.</p>
+    <div class="perks"><span>No file hosting</span><span>No app-imposed size limit</span><span>No sign-up</span></div>
+  </header>
+  <div style="margin-top:1.5em" role="group" aria-label="Transfer direction">
+    <button id="sendMode" aria-pressed="true">↑ Send</button>
+    <button id="receiveMode" aria-pressed="false">↓ Receive</button>
+  </div>
+  <section id="receivePanel" hidden>
+    <strong id="incoming" role="status">Connecting…</strong>
+    <div id="options" hidden>
+      <p>Replace <code>/path/to/file</code> with the remote file path.</p>
+      <label><input type="checkbox" id="large"> Large file (Bash + curl, 8 MiB chunks)</label>
+      <textarea readonly id="command" rows="4" aria-label="Terminal upload command"></textarea>
+      <button id="copyCommand">Copy command</button>
+      <small>Keep this command private. It allows one upload to this browser.</small>
+    </div>
+    <p id="received"></p><progress hidden id="inProgress"></progress>
+    <div><button id="cancel">Cancel</button></div>
+    <p>Keep this tab open. Your browser will start the download when the upload begins.</p>
+    <small>Use large-file mode for files over 90 MB. Cloudflare relays the data without hosting a copy.</small>
+  </section>
+  <div id="sending">
   <section>
     <input hidden type="file" id="pick">
     <button id="drop">Choose a file</button>
@@ -44,10 +94,11 @@
     <button id="stop">Stop sharing</button>
   </section>
   <h2>How it works</h2>
-  <p>Copy the curl or wget command and run it on the other machine.</p>
-  <p>Keep this tab open and your device awake.<br>Anyone with the link can download until you stop sharing.</p>
-  <p>File data passes through Cloudflare only when requested.</p>
+  <p>Get a link immediately, without waiting for an upload. Open it in a browser or run the copied curl or wget command on the receiving machine.</p>
+  <p>Your file stays on your device until someone downloads it. Cloudflare relays the stream without storing a copy. This isn’t a direct peer-to-peer connection.</p>
+  <p><strong>Keep this tab open and your device awake.</strong> Anyone with the link can download until you stop sharing. Large transfers depend on your browser, connection and relay limits.</p>
+  </div>
   <footer><a href="https://vishu26.github.io/">vishu26</a> · inspired by <a href="https://temp.sh/">temp.sh</a></footer>
 </main>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=2"></script>
 </html>
