@@ -17,14 +17,27 @@
 
 <!-- ======================== header ======================== -->
 <div class="hero-band">
-  <div class="wrap">
-    <header class="hero">
+  <header class="hero">
+    <div class="hero-content">
       <img class="logo" src="assets/unnat_logo.png" alt="The UnNaturalist logo: a butterfly half photographic, half polygonal, labeled real and fake">
       <h1 class="wordmark">The <em>UnNaturalist</em> Dataset</h1>
       <p class="subtitle">A Benchmark for Detecting AI&#8209;Generated and Manipulated Biodiversity Observations</p>
 
-      <!-- TODO: real author list + links -->
-      <p class="authors">Anonymous Authors</p>
+      <p class="authors">
+        <span>Srikumar Sastry<sup>1</sup></span>
+        <span>Aayush Dhakal<sup>2</sup></span>
+        <span>Subash Khanal<sup>3</sup></span>
+        <span>Dan Rademacher<sup>4</sup></span>
+        <span>Sara Beery<sup>5</sup></span>
+        <span>Nathan Jacobs<sup>1</sup></span>
+      </p>
+      <p class="affil">
+        <span><sup>1</sup> Washington University in St. Louis</span>
+        <span><sup>2</sup> Google</span>
+        <span><sup>3</sup> TerraByte AI</span>
+        <span><sup>4</sup> iNaturalist</span>
+        <span><sup>5</sup> Massachusetts Institute of Technology</span>
+      </p>
 
       <div class="links">
         <!-- TODO: point these at the final artifacts -->
@@ -33,8 +46,9 @@
         <a class="btn" href="https://huggingface.co/datasets/MVRL/Unnaturalist">&#129303; Dataset</a>
         <a class="btn ghost" href="#bibtex">BibTeX</a>
       </div>
-    </header>
-
+    </div>
+  </header>
+  <div class="wrap">
     <!-- ======================== hero: edit showcase ======================== -->
     <div class="compare" id="compare">
       <img id="cmp-under" src="assets/hero/species_fake.jpg" alt="Edited biodiversity photograph">
@@ -285,7 +299,8 @@
       <pre class="bibtex">@misc{unnaturalist2027,
   title  = {The UnNaturalist Dataset: A Benchmark for Detecting AI-Generated
             and Manipulated Biodiversity Observations},
-  author = {Anonymous Authors},
+  author = {Sastry, Srikumar and Dhakal, Aayush and Khanal, Subash and
+            Rademacher, Dan and Beery, Sara and Jacobs, Nathan},
   year   = {2027}
 }</pre>
     </section>
