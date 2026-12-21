@@ -1,0 +1,9 @@
+<!-- Source: https://zendar.ai/ -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 584 100">
+  <path d="M0 0h78v14L18 86h60v14H0V86L60 14H0z"/>
+  <path d="M98 0h70v14H98zM98 43h60v14H98zM98 86h70v14H98z"/>
+  <path d="M188 0h16l48 74V0h14v100h-16L202 26v74h-14z"/>
+  <path d="M286 0h32c28 0 48 22 48 50s-20 50-48 50h-32zm14 14v72h18c20 0 34-16 34-36s-14-36-34-36z" fill-rule="evenodd"/>
+  <path d="M426 0h16l42 100h-16L434 18l-34 82h-16z"/>
+  <path d="M502 0h46c18 0 30 12 30 29 0 14-8 24-21 28l25 43h-16l-23-41h-27v41h-14zm14 14v31h32c10 0 16-6 16-15.5S558 14 548 14z" fill-rule="evenodd"/>
+</svg>
