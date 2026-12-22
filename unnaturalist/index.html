@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The UnNaturalist Dataset</title>
-<meta name="description" content="A benchmark for detecting AI-generated and manipulated biodiversity observations: full-image synthesis, targeted edits, and metadata counterfactuals over 1M images and 136k taxa.">
+<meta name="description" content="A benchmark for detecting AI-generated and manipulated biodiversity observations: full-image synthesis, targeted edits, and metadata counterfactuals over 1M images and 137k taxa.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap" rel="stylesheet">
@@ -24,12 +24,12 @@
       <p class="subtitle">A Benchmark for Detecting AI&#8209;Generated and Manipulated Biodiversity Observations</p>
 
       <p class="authors">
-        <span>Srikumar Sastry<sup>1</sup></span>
-        <span>Aayush Dhakal<sup>2</sup></span>
-        <span>Subash Khanal<sup>3</sup></span>
+        <span><a href="https://vishu26.github.io/">Srikumar Sastry</a><sup>1</sup></span>
+        <span><a href="https://sites.wustl.edu/aayush/">Aayush Dhakal</a><sup>2</sup></span>
+        <span><a href="https://subash-khanal.github.io/">Subash Khanal</a><sup>3</sup></span>
         <span>Dan Rademacher<sup>4</sup></span>
-        <span>Sara Beery<sup>5</sup></span>
-        <span>Nathan Jacobs<sup>1</sup></span>
+        <span><a href="https://beerys.github.io/">Sara Beery</a><sup>5</sup></span>
+        <span><a href="https://jacobsn.github.io/">Nathan Jacobs</a><sup>1</sup></span>
       </p>
       <p class="affil">
         <span><sup>1</sup> Washington University in St. Louis</span>
@@ -40,26 +40,40 @@
       </p>
 
       <div class="links">
-        <!-- TODO: point these at the final artifacts -->
-        <a class="btn" href="#">&#128196; Paper</a>
-        <a class="btn" href="#">&#128187; Code</a>
-        <a class="btn" href="https://huggingface.co/datasets/MVRL/Unnaturalist">&#129303; Dataset</a>
-        <a class="btn ghost" href="#bibtex">BibTeX</a>
+        <!-- TODO: add the Paper and Code links. A button without an href is shown as "soon". -->
+        <a class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h7"/></svg>Paper</a>
+        <a class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/></svg>Code</a>
+        <a class="btn" href="https://huggingface.co/datasets/MVRL/Unnaturalist"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8v-13M4.5 12c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8"/></svg>Dataset</a>
+        <a class="btn" href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7C6.5 7.8 5 10 5 13.5V17h4.5v-4.5H7M19 7c-3 .8-4.5 3-4.5 6.5V17H19v-4.5h-2.5"/></svg>BibTeX</a>
       </div>
     </div>
   </header>
-  <div class="wrap">
-    <!-- ======================== hero: edit showcase ======================== -->
-    <div class="compare" id="compare">
-      <img id="cmp-under" src="assets/hero/species_fake.jpg" alt="Edited biodiversity photograph">
-      <div class="cmp-top"><img id="cmp-top-img" src="assets/hero/species_real.jpg" alt="Genuine biodiversity photograph"></div>
-      <div class="cmp-line"></div>
-      <div class="cmp-handle">&#x2194;</div>
-      <span class="cmp-scen" id="cmp-scen">species swap</span>
-      <span class="cmp-tag left">genuine</span>
-      <span class="cmp-tag right">edited</span>
+  <!-- ======================== animated mosaic; hero.js adds the other three states ======================== -->
+  <div class="morph">
+    <div class="panel">
+      <div class="steps" id="steps" role="group" aria-label="What the mosaic shows" hidden>
+        <button type="button" aria-pressed="true">Genuine</button>
+        <button type="button" aria-pressed="false">Generated</button>
+        <button type="button" aria-pressed="false">Edited</button>
+        <button type="button" aria-pressed="false">False record</button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="layer">
+          <figure data-t="bee"><img src="assets/hero/bee_real.webp" width="440" height="440" alt="Honey bee on a white daisy"></figure>
+          <figure data-t="agaric"><img src="assets/hero/agaric_real.webp" width="440" height="440" alt="Fly agaric in a forest"></figure>
+          <figure data-t="fox"><img src="assets/hero/fox_real.webp" width="720" height="720" alt="Red fox standing on snow"></figure>
+          <figure data-t="butterfly"><img src="assets/hero/butterfly_real.webp" width="440" height="440" alt="European peacock butterfly on dry leaves"></figure>
+          <figure data-t="egret"><img src="assets/hero/egret_real.webp" width="440" height="440" alt="Great egret on a bare branch"></figure>
+          <figure data-t="dandelion"><img src="assets/hero/dandelion_real.webp" width="440" height="440" alt="Yellow dandelion held between two fingers"></figure>
+          <figure data-t="kestrel"><img src="assets/hero/kestrel_real.webp" width="440" height="440" alt="American kestrel on a branch"></figure>
+        </div>
+        <div class="cmp-line"></div>
+        <div class="cmp-handle">&#x2194;</div>
+      </div>
     </div>
-    <p class="note center" id="cmp-cap" style="max-width:640px;margin:0 auto 0">Species swap &mdash; Little Bee&#8209;eaters become Blue&#8209;cheeked Bee&#8209;eaters (Qwen&#8209;Image&#8209;Edit).</p>
+    <details class="credits"><summary>Photo credits</summary>
+      <p><a href="https://www.inaturalist.org/observations/148521967">Нина Штейнбреннер</a>, <a href="https://www.inaturalist.org/observations/104559630">Carol Page</a>, <a href="https://www.inaturalist.org/observations/244611629">iainbcunningham</a>, <a href="https://www.inaturalist.org/observations/160349665">vlasovav</a>, <a href="https://www.inaturalist.org/observations/7998214">katdjuric</a>, <a href="https://www.inaturalist.org/observations/69554556">cotatsu_yadokari</a>, <a href="https://www.inaturalist.org/observations/240241905">Nicolás Montaño Rasch</a>, on iNaturalist, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a></p>
+    </details>
   </div>
 </div>
 
@@ -74,48 +88,42 @@
 
     <div class="stats">
       <div class="stat"><b>508k</b><span>genuine photographs</span></div>
-      <div class="stat"><b>576k</b><span>synthetic &amp; edited images</span></div>
-      <div class="stat"><b>753k</b><span>metadata counterfactuals</span></div>
-      <div class="stat"><b>136k</b><span>taxa</span></div>
-    </div>
-
-    <div class="chips">
-      <span class="qchip">&rarr; <i>Euphonia laniirostris</i></span>
-      <span class="qchip">crimson throat patch</span>
-      <span class="qchip">+ <i>Calidris minuta</i></span>
-      <span class="qchip">boreal spruce forest</span>
-      <span class="qchip">heavy rain</span>
-      <span class="qchip">doubled petals</span>
-      <span class="qchip">red sand desert</span>
-      <span class="qchip">4,100 km out of range</span>
-      <span class="qchip">135 days out of season</span>
-      <span class="qchip">claimed endangered</span>
+      <div class="stat"><b>581k</b><span>synthetic &amp; edited images</span></div>
+      <div class="stat"><b>753k</b><span>metadata verification records</span></div>
+      <div class="stat"><b>137k</b><span>taxa</span></div>
     </div>
   </div>
 </div>
 
-<!-- ======================== game ======================== -->
+<!-- ======================== wall ======================== -->
+<div class="band dark flush">
+  <section id="wall" class="wrap">
+    <h2>Half of these images are fake</h2>
+    <button type="button" class="reveal" id="wall-btn" aria-pressed="false" hidden>Reveal the fakes</button>
+    <p class="wall-key" id="wall-key" aria-live="polite">Hover or tap an image to check it.</p>
+  </section>
+  <div class="wallscroll"><div class="wall" id="wall-grid"><img src="assets/wall.webp" width="2304" height="864" alt="384 test images in a grid, arranged by visual similarity: 192 genuine photographs, 96 full syntheses and 96 edits"></div></div>
+</div>
+
+<!-- ======================== abstract ======================== -->
 <div class="band tint">
   <div class="wrap">
-    <section id="game">
-      <h2 style="text-align:center">Genuine or synthetic?</h2>
-      <p class="center muted" style="font-size:15px">Test images drawn from the benchmark. Classify each before you scroll on.</p>
-      <div class="game-card">
-        <div id="game-play">
-          <div class="frame"><img id="game-img" src="" alt="Is this biodiversity photograph genuine or AI-generated?"></div>
-          <div class="game-row">
-            <button class="gbtn real" id="btn-real">Genuine</button>
-            <button class="gbtn fake" id="btn-fake">Fake</button>
-          </div>
-          <div class="game-fb" id="game-feedback">&nbsp;</div>
-          <div class="game-next"><button class="gbtn next" id="btn-next" style="visibility:hidden">Next &rarr;</button></div>
-          <div id="game-progress" class="game-dots"></div>
-        </div>
-        <div id="game-end">
-          <p id="game-end-text"></p>
-          <button class="gbtn" id="btn-again">Play again</button>
-        </div>
-      </div>
+    <section id="abstract">
+      <h2>Abstract</h2>
+      <p>Citizen-science platforms rely on crowdsourced images to document species occurrences, while flagging
+      manipulated observations remains largely a manual process. Recent generative models can synthesize
+      realistic species images and modify diagnostic traits, challenging the reliability of biodiversity
+      observations. We introduce <b>The UnNaturalist Dataset</b>, to our knowledge the first large-scale
+      dataset for training and benchmarking detectors of AI-generated and manipulated biodiversity
+      observations. It comprises 508k real and 581k synthetic or edited image files spanning 137k taxa,
+      alongside 753k metadata verification records. We consider full-image synthesis, biologically motivated
+      image editing, and species, location, and time counterfactuals. Existing detectors exhibit limited
+      performance, while classifiers on frozen representations reach 97.2% and 84.2% accuracy on unseen taxa
+      for full synthesis and targeted edits, respectively. Multimodal verification achieves 92.5% AUC. Our
+      analyses reveal challenges in cross-generator generalization, asymmetric transfer between synthesis and
+      editing, and the complementary roles of general-purpose and biological representations. These findings
+      motivate novel detection algorithms that account for fine-grained biological semantics, localized
+      synthetic content, and ecological consistency.</p>
     </section>
   </div>
 </div>
@@ -123,68 +131,95 @@
 <!-- ======================== tasks ======================== -->
 <div class="band">
   <div class="wrap">
-    <figure>
-      <img src="assets/teaser_edits.png" alt="Genuine observations beside full syntheses and five instruction-edit scenarios for a bird and a flowering plant">
-      <figcaption>Every genuine observation is paired with a full synthesis and with targeted edits that change what
-      the record documents.</figcaption>
-    </figure>
-
     <section id="tasks">
       <span class="kicker">The benchmark</span>
-      <h2>Three tiers of manipulation</h2>
-      <div class="tierlist">
-        <div class="tier">
-          <span class="tno">UnNat-T1</span>
-          <h3>Full synthesis</h3>
-          <p><b>376k images</b> from TaxaAdapter, SD3.5 Large, and FLUX.3, conditioned on captions of paired real photos.</p>
+      <h2>Three ways to fake an observation</h2>
+      <div class="pickrow">
+        <div class="picker" id="picker" role="group" aria-label="Photograph to fake"></div>
+        <p class="picked" id="picked"><b>Western Honey Bee</b> <i>Apis mellifera</i></p>
+      </div>
+
+      <div class="tierhead"><span class="tno t1">UnNat-T1</span><h3>Full synthesis</h3><span>380k images, six generators</span></div>
+      <div class="mosaic">
+        <figure class="tile src"><img data-gen="real" src="assets/sets/bee_real.webp" width="900" height="837" alt="Genuine photograph of a Western Honey Bee"><figcaption>Genuine photograph<small id="set-credit"></small></figcaption></figure>
+        <!-- begin t1 tiles -->
+        <figure class="tile"><img data-gen="sd35" src="assets/sets/bee_sd35.webp" width="360" height="360" alt="Western Honey Bee generated by SD3.5 Large"><figcaption><a href="https://huggingface.co/stabilityai/stable-diffusion-3.5-large">SD3.5 Large</a><small>125,208</small></figcaption></figure>
+        <figure class="tile"><img data-gen="flux3" src="assets/sets/bee_flux3.webp" width="360" height="360" alt="Western Honey Bee generated by FLUX.3 Image Klein"><figcaption><a href="https://huggingface.co/black-forest-labs/flux-3-image-klein">FLUX.3 Image Klein</a><small>125,609</small></figcaption></figure>
+        <figure class="tile"><img data-gen="taxaadapter" src="assets/sets/bee_taxaadapter.webp" width="360" height="360" alt="Western Honey Bee generated by TaxaAdapter"><figcaption><a href="https://huggingface.co/mridulk/TaxaAdapter">TaxaAdapter</a><small>125,057</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="tree" src="assets/sets/bee_tree.webp" width="360" height="360" alt="Western Honey Bee generated by TreeAdapter"><figcaption><a href="https://arxiv.org/abs/2607.24215">TreeAdapter</a><small>4,277</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="gpt" src="assets/sets/bee_gpt.webp" width="360" height="360" alt="Western Honey Bee generated by GPT-Image 2.6"><figcaption>GPT-Image 2.6<small>100</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="nb3" src="assets/sets/bee_nb3.webp" width="360" height="360" alt="Western Honey Bee generated by Nano Banana 3"><figcaption>Nano Banana 3<small>100</small></figcaption></figure>
+        <!-- end t1 tiles -->
+      </div>
+
+      <div class="duo">
+        <div>
+          <div class="tierhead"><span class="tno t2">UnNat-T2</span><h3>Instruction edits</h3><span>201k images</span></div>
+          <div class="compare small" id="edit">
+            <img data-gen="edit" src="assets/sets/bee_edit.webp" alt="Edited photograph">
+            <div class="cmp-top"><img data-gen="real" src="assets/sets/bee_real.webp" alt="Genuine photograph"></div>
+            <div class="cmp-line"></div>
+            <div class="cmp-handle">&#x2194;</div>
+            <span class="cmp-scen" id="edit-type">Species swap</span>
+            <span class="cmp-tag left">genuine</span>
+            <span class="cmp-tag right">edited</span>
+            <input type="range" min="0" max="100" value="50" aria-label="Compare genuine and edited">
+          </div>
+          <p class="cap" id="edit-cap">Swapped for a bumble bee, by Qwen-Image-Edit</p>
+          <!-- begin t2 counts -->
+          <ul class="bars">
+            <li><span><a href="https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning">Qwen-Image-Edit Lightning</a></span><b>182,234</b><i style="width:100.00%"></i></li>
+            <li class="held"><span><a href="https://huggingface.co/Qwen/Qwen-Image-Edit-2511">Qwen-Image-Edit</a></span><b>9,272</b><i style="width:5.09%"></i></li>
+            <li class="held"><span><a href="https://huggingface.co/black-forest-labs/flux-3-image-klein">FLUX.3 Image Klein</a></span><b>9,046</b><i style="width:4.96%"></i></li>
+            <li class="held"><span>GPT-Image 2.6</span><b>100</b><i style="width:0.05%"></i></li>
+            <li class="held"><span>Nano Banana 3</span><b>100</b><i style="width:0.05%"></i></li>
+          </ul>
+          <!-- end t2 counts -->
         </div>
-        <div class="tier">
-          <span class="tno">UnNat-T2</span>
-          <h3>Instruction edits</h3>
-          <p><b>100k instruction-guided edits</b> by Qwen-Image-Edit and FLUX.3, with released edit masks: species swaps, trait edits, insertions, habitat and weather swaps.</p>
-        </div>
-        <div class="tier">
-          <span class="tno">UnNat-T3</span>
-          <h3>Metadata counterfactuals</h3>
-          <p><b>753k records</b> whose photograph is untouched and exactly one claimed field&mdash;species, location, or date&mdash;is altered.</p>
+        <div>
+          <div class="tierhead"><span class="tno t3">UnNat-T3</span><h3>Metadata counterfactuals</h3><span>753k records</span></div>
+          <div class="record" id="record">
+            <div class="recmap" id="recmap"></div>
+            <dl id="recfields">
+              <div class="bad"><dt>Species</dt><dd><s>Western Honey Bee</s> Common Eastern Bumble Bee</dd></div>
+              <div><dt>Date</dt><dd>21 Dec 2021</dd></div>
+              <div><dt>Place</dt><dd>Hobart, Australia</dd></div>
+            </dl>
+          </div>
+          <p class="cap">The photograph stays the same. One field is false.</p>
+          <!-- begin t3 counts -->
+          <ul class="bars claims">
+            <li><span>False place</span><b>186,924</b><i style="width:49.12%"></i></li>
+            <li><span>False species</span><b>177,995</b><i style="width:46.77%"></i></li>
+            <li><span>False date</span><b>7,572</b><i style="width:1.99%"></i></li>
+            <li class="true"><span>Genuine</span><b>380,562</b><i style="width:100.00%"></i></li>
+          </ul>
+          <!-- end t3 counts -->
         </div>
       </div>
+      <p class="note key"><span class="heldkey"></span>Held out from training, used only for testing</p>
     </section>
   </div>
 </div>
 
-<!-- ======================== data ======================== -->
-<div class="band tint-green">
+<!-- ======================== map ======================== -->
+<div class="band dark flush">
+  <section id="data" class="wrap">
+    <h2 id="map-title">Genuine photographs from all over the world</h2>
+    <div class="seg" role="group" aria-label="Map layer" hidden>
+      <button type="button" data-layer="real" aria-pressed="true">Genuine photographs</button><button type="button" data-layer="moves" aria-pressed="false">False places</button>
+    </div>
+  </section>
+  <div class="mapscroll" id="mapscroll"><div class="map" id="map"><img src="assets/map.webp" width="2400" height="1055" alt="World map with the locations of 380,562 genuine photographs, dense in North America, Europe, East Asia, South Africa, coastal Australia and New Zealand"></div></div>
   <div class="wrap">
-    <section id="data">
-      <span class="kicker">Source data</span>
-      <h2>Genuine observations, stratified for diversity</h2>
-      <p>Genuine photographs are drawn from CrypticBio, EOL, BIOSCAN-1M, and iNaturalist, with sampling
-      stratified over taxonomy, geography, climate band, season, and year.</p>
-      <figure>
-        <img src="assets/strata.png" alt="Stratified sampling of real images: example photographs, geographic coverage, stratum distributions and species concentration">
-      </figure>
-    </section>
-  </div>
-</div>
-
-<!-- ======================== examples ======================== -->
-<div class="band">
-  <div class="wrap">
-    <section id="examples">
-      <span class="kicker">Gallery</span>
-      <h2>Qualitative examples</h2>
-      <div class="cols">
-        <figure>
-          <img src="assets/appx_t1_examples.png" alt="Genuine photographs and full syntheses from three generators across eight species">
-          <figcaption>Full syntheses conditioned on captions of genuine photographs of the same species.</figcaption>
-        </figure>
-        <figure>
-          <img src="assets/appx_t2_examples.png" alt="Source photographs and instruction edits across five scenarios with mask contours">
-          <figcaption>Instruction-guided edits beside their source photographs; released edit masks outlined.</figcaption>
-        </figure>
-      </div>
-    </section>
+    <p class="wall-key" id="map-key" aria-live="polite">380,562 photographs with coordinates</p>
+    <div class="srcbar" aria-hidden="true"><i style="flex-grow:356177"></i><i style="flex-grow:123657"></i><i style="flex-grow:13920"></i><i style="flex-grow:13816"></i></div>
+    <ul class="srckey" aria-label="Sources of the 507,570 genuine photographs">
+      <li><b>356,177</b> <a href="https://huggingface.co/datasets/gmanolache/CrypticBio">CrypticBio</a></li>
+      <li><b>123,657</b> <a href="https://eol.org">EOL</a></li>
+      <li><b>13,920</b> <a href="https://biodiversitygenomics.net/projects/1m-insects/">BIOSCAN-1M</a></li>
+      <li><b>13,816</b> <a href="https://www.inaturalist.org">iNaturalist</a></li>
+    </ul>
   </div>
 </div>
 
@@ -192,48 +227,81 @@
 <div class="band tint">
   <div class="wrap">
     <section id="results">
-      <span class="kicker">Leaderboard</span>
-      <h2>Results</h2>
+      <span class="kicker">Results</span>
+      <h2>Training on UnNat transfers to unseen generators</h2>
+      <div class="charthead">
+        <label class="pick old"><span class="swatch"></span>Existing detector <select id="pick-old" aria-label="Existing detector to highlight"></select></label>
+        <label class="pick new"><span class="swatch"></span>Trained on UnNat <select id="pick-new" aria-label="Classifier trained on UnNat to highlight"></select></label>
+        <span class="seg metric" role="group" aria-label="Score shown" hidden><button type="button" data-metric="auc" aria-pressed="true">AUC</button><button type="button" data-metric="acc" aria-pressed="false">Accuracy</button></span>
+      </div>
+      <div class="chart" id="chart"></div>
+      <p class="note key"><span class="heldkey"></span>Held out from training. All scores are on unseen taxa; GPT-Image and Nano Banana 3 have 50 fakes each.</p>
 
-      <h3>Fakes lie interior to the real manifold</h3>
-      <p>In frozen DINOv3 and BioCLIP&#8209;2 embedding spaces, a fake's cosine similarity to its nearest
-      genuine image nearly matches that between neighboring genuine images (0.78 vs. 0.83 for
-      BioCLIP&#8209;2), and the lower tails of the two class distributions coincide. Used directly as a
-      detection score, nearest-genuine cosine reaches at most 71 AUC: authenticity is not separable in
-      frozen embedding space and must be learned.</p>
-      <figure>
-        <img src="assets/cosine.png" alt="Overlapping distributions of cosine similarity to the nearest genuine photograph for genuine and fake images, in DINOv3 and BioCLIP-2 embedding spaces">
-        <figcaption>Cosine similarity of each test image to its nearest genuine photograph on the unseen-taxa test split.
-        Dashed lines mark class means; the class distributions overlap in both embedding spaces.</figcaption>
-      </figure>
-
-      <h3>Trained probes</h3>
-      <p>Shallow MLP probes on frozen backbones trained on UnNat reach <b>96.9%</b> accuracy on full synthesis and
-      <b>83.9%</b> on instruction edits (unseen taxa), but holding out an entire generator family at training
-      time drops SigLIP2 to <b>66.9 AUC</b>.</p>
-
-      <h3>Image authenticity</h3>
-      <div class="legend">
-        <span class="chip"><span class="dot gp"></span>General-purpose pretraining</span>
-        <span class="chip"><span class="dot bio"></span>Biodiversity pretraining</span>
+      <details class="more">
+        <summary>All scores</summary>
+      <h3>Existing detectors</h3>
+      <div class="tabletools">
+        <div class="legend">
+          <span class="chip"><span class="sw below"></span>Below chance</span>
+          <span class="chip"><span class="sw near"></span>Near chance</span>
+        </div>
       </div>
       <div class="tablewrap">
-      <table class="lb">
+        <!-- begin zero-shot table -->
+        <table class="lb gen">
         <thead>
-          <tr><th>Backbone</th><th>T1 Acc.</th><th>T1 AUC</th><th>T2 Acc.</th><th>T2 AUC</th><th>Mean Acc.</th><th>Mean AUC</th></tr>
+        <tr><th rowspan="2">Detector</th><th colspan="6" class="span s">UnNat-T1: full synthesis</th><th colspan="5" class="span s">UnNat-T2: instruction edits</th><th rowspan="2" class="s">Mean of all 11</th></tr>
+        <tr><th class="s">SD3.5</th><th>FLUX.3</th><th>Taxa&shy;Adapter</th><th>Tree&shy;Adapter</th><th>GPT-Image</th><th>Nano Banana&nbsp;3</th><th class="s">Qwen-Edit-L</th><th>Qwen-Edit</th><th>FLUX.3</th><th>GPT-Image</th><th>Nano Banana&nbsp;3</th></tr>
         </thead>
         <tbody>
-          <tr><td class="model"><span class="rowchip gp"></span>SigLIP2 ViT-L/16</td><td class="best">96.9</td><td class="best">99.6</td><td class="best">83.9</td><td class="best">92.9</td><td class="best">90.2</td><td class="best">96.0</td></tr>
-          <tr><td class="model"><span class="rowchip gp"></span>TIPSv2 L/14</td><td>96.5</td><td class="best">99.6</td><td>83.2</td><td class="best">92.9</td><td>89.9</td><td>95.9</td></tr>
-          <tr><td class="model"><span class="rowchip gp"></span>DINOv3 ViT-L/16</td><td>95.0</td><td>99.0</td><td>83.3</td><td>91.7</td><td>89.0</td><td>95.0</td></tr>
-          <tr><td class="model"><span class="rowchip bio"></span>BioCLIP-2 ViT-L/14</td><td>91.8</td><td>97.6</td><td>80.5</td><td>88.6</td><td>86.3</td><td>93.0</td></tr>
-          <tr><td class="model"><span class="rowchip bio"></span>ProM3E (TaxaBind ViT-B/16)</td><td>86.0</td><td>93.7</td><td>74.4</td><td>82.8</td><td>80.0</td><td>88.0</td></tr>
-          <tr><td class="model"><span class="rowchip bio"></span>MegaDescriptor-L</td><td>83.0</td><td>90.9</td><td>70.0</td><td>77.7</td><td>76.2</td><td>83.9</td></tr>
-          <tr><td class="model"><span class="rowchip bio"></span>EVA-02-L iNat21</td><td>82.8</td><td>90.7</td><td>73.4</td><td>82.0</td><td>78.5</td><td>86.4</td></tr>
+        <tr><td class="model">CNNSpot <small>CVPR’20</small></td><td class="s"><span class="auc below">43.5</span><span class="acc below">48.5</span></td><td><span class="auc below">33.4</span><span class="acc below">47.7</span></td><td><span class="auc near">61.4</span><span class="acc below">49.2</span></td><td><span class="auc below">38.3</span><span class="acc below">47.8</span></td><td><span class="auc">70.7</span><span class="acc near">61.1</span></td><td><span class="auc below">42.8</span><span class="acc below">48.9</span></td><td class="s"><span class="auc below">33.3</span><span class="acc below">47.3</span></td><td><span class="auc below">42.4</span><span class="acc below">47.8</span></td><td><span class="auc below">36.5</span><span class="acc below">47.8</span></td><td><span class="auc near">55.0</span><span class="acc near">54.0</span></td><td><span class="auc below">46.2</span><span class="acc below">48.0</span></td><td class="s"><span class="auc below">45.8</span><span class="acc below">49.8</span></td></tr>
+        <tr><td class="model">UnivFD <small>CVPR’23</small></td><td class="s"><span class="auc below">40.2</span><span class="acc below">46.2</span></td><td><span class="auc below">30.2</span><span class="acc below">43.7</span></td><td><span class="auc">63.8</span><span class="acc near">56.8</span></td><td><span class="auc below">40.0</span><span class="acc below">45.2</span></td><td><span class="auc below">37.6</span><span class="acc below">47.5</span></td><td><span class="auc below">19.1</span><span class="acc below">41.7</span></td><td class="s"><span class="auc below">39.6</span><span class="acc below">46.3</span></td><td><span class="auc below">39.3</span><span class="acc below">46.2</span></td><td><span class="auc below">44.1</span><span class="acc below">47.8</span></td><td><span class="auc below">47.6</span><span class="acc below">46.0</span></td><td><span class="auc below">39.5</span><span class="acc below">48.0</span></td><td class="s"><span class="auc below">40.1</span><span class="acc below">46.9</span></td></tr>
+        <tr><td class="model">NPR <small>CVPR’24</small></td><td class="s"><span class="auc below">49.0</span><span class="acc near">50.7</span></td><td><span class="auc below">48.0</span><span class="acc below">49.6</span></td><td><span class="auc below">47.2</span><span class="acc near">50.4</span></td><td><span class="auc near">50.8</span><span class="acc below">49.9</span></td><td><span class="auc best">71.7</span><span class="acc best">68.0</span></td><td><span class="auc best">71.4</span><span class="acc best">65.0</span></td><td class="s"><span class="auc near">51.7</span><span class="acc near">52.4</span></td><td><span class="auc near">51.6</span><span class="acc near">50.7</span></td><td><span class="auc near">55.9</span><span class="acc near">55.1</span></td><td><span class="auc near best">60.1</span><span class="acc near best">57.0</span></td><td><span class="auc near">57.9</span><span class="acc near best">57.0</span></td><td class="s"><span class="auc near">55.9</span><span class="acc near">55.1</span></td></tr>
+        <tr><td class="model">CoDE <small>ECCV’24</small></td><td class="s"><span class="auc">65.5</span><span class="acc near">57.8</span></td><td><span class="auc near">56.1</span><span class="acc near">52.2</span></td><td><span class="auc">94.0</span><span class="acc">81.0</span></td><td><span class="auc">81.0</span><span class="acc">63.7</span></td><td><span class="auc near">52.1</span><span class="acc below">49.4</span></td><td><span class="auc near">52.2</span><span class="acc below">49.7</span></td><td class="s"><span class="auc">76.2</span><span class="acc near">59.8</span></td><td><span class="auc">71.2</span><span class="acc near">56.3</span></td><td><span class="auc near">57.2</span><span class="acc near">51.8</span></td><td><span class="auc near">52.7</span><span class="acc near">51.0</span></td><td><span class="auc">64.2</span><span class="acc near">55.0</span></td><td class="s"><span class="auc">65.7</span><span class="acc near">57.1</span></td></tr>
+        <tr><td class="model">C2P-CLIP <small>AAAI’25</small></td><td class="s"><span class="auc below">35.6</span><span class="acc below">35.5</span></td><td><span class="auc below">32.0</span><span class="acc below">34.7</span></td><td><span class="auc near">61.7</span><span class="acc near">58.1</span></td><td><span class="auc below">39.2</span><span class="acc below">37.2</span></td><td><span class="auc">65.7</span><span class="acc">63.8</span></td><td><span class="auc below">48.5</span><span class="acc below">46.1</span></td><td class="s"><span class="auc below">46.4</span><span class="acc below">44.0</span></td><td><span class="auc below">41.8</span><span class="acc below">40.8</span></td><td><span class="auc below">37.5</span><span class="acc below">39.2</span></td><td><span class="auc below">47.0</span><span class="acc below">49.0</span></td><td><span class="auc near">54.2</span><span class="acc near">54.0</span></td><td class="s"><span class="auc below">46.3</span><span class="acc below">45.7</span></td></tr>
+        <tr><td class="model">AIDE <small>ICLR’25</small></td><td class="s"><span class="auc near">50.3</span><span class="acc below">47.2</span></td><td><span class="auc below">43.8</span><span class="acc below">46.7</span></td><td><span class="auc">71.8</span><span class="acc below">49.0</span></td><td><span class="auc">67.1</span><span class="acc below">48.8</span></td><td><span class="auc near">61.9</span><span class="acc near">51.7</span></td><td><span class="auc near">56.0</span><span class="acc below">49.9</span></td><td class="s"><span class="auc near">58.3</span><span class="acc below">48.1</span></td><td><span class="auc near">55.1</span><span class="acc below">47.3</span></td><td><span class="auc below">45.7</span><span class="acc below">46.8</span></td><td><span class="auc near">53.7</span><span class="acc near">51.0</span></td><td><span class="auc near">57.5</span><span class="acc near">50.0</span></td><td class="s"><span class="auc near">56.5</span><span class="acc below">48.8</span></td></tr>
+        <tr><td class="model">Community Forensics <small>CVPR’25</small></td><td class="s"><span class="auc">83.6</span><span class="acc near">60.6</span></td><td><span class="auc">78.0</span><span class="acc near">54.4</span></td><td><span class="auc">99.8</span><span class="acc best">98.3</span></td><td><span class="auc">90.9</span><span class="acc">69.8</span></td><td><span class="auc">64.3</span><span class="acc below">49.3</span></td><td><span class="auc below">45.7</span><span class="acc below">49.5</span></td><td class="s"><span class="auc">69.0</span><span class="acc near">52.7</span></td><td><span class="auc">67.7</span><span class="acc near">51.8</span></td><td><span class="auc near">59.5</span><span class="acc near">50.3</span></td><td><span class="auc near">55.2</span><span class="acc near">50.0</span></td><td><span class="auc below">47.1</span><span class="acc near">50.0</span></td><td class="s"><span class="auc">69.2</span><span class="acc near">57.9</span></td></tr>
+        <tr><td class="model">SPAI <small>CVPR’25</small></td><td class="s"><span class="auc">86.9</span><span class="acc">78.6</span></td><td><span class="auc">64.8</span><span class="acc near">60.6</span></td><td><span class="auc">94.9</span><span class="acc">85.9</span></td><td><span class="auc">82.3</span><span class="acc">74.0</span></td><td><span class="auc below">48.3</span><span class="acc below">48.6</span></td><td><span class="auc">64.1</span><span class="acc near">60.0</span></td><td class="s"><span class="auc">62.8</span><span class="acc near">57.8</span></td><td><span class="auc">72.2</span><span class="acc">65.5</span></td><td><span class="auc near">58.2</span><span class="acc near">53.9</span></td><td><span class="auc below">43.2</span><span class="acc below">49.0</span></td><td><span class="auc near">58.3</span><span class="acc near">54.0</span></td><td class="s"><span class="auc">66.9</span><span class="acc">62.5</span></td></tr>
+        <tr><td class="model">Effort <small>ICML’25</small></td><td class="s"><span class="auc">75.9</span><span class="acc near">57.8</span></td><td><span class="auc">62.5</span><span class="acc near">54.5</span></td><td><span class="auc">73.7</span><span class="acc near">59.1</span></td><td><span class="auc">64.7</span><span class="acc near">58.8</span></td><td><span class="auc near">59.7</span><span class="acc near">54.5</span></td><td><span class="auc near">58.4</span><span class="acc near">61.4</span></td><td class="s"><span class="auc">74.2</span><span class="acc near">62.0</span></td><td><span class="auc">69.8</span><span class="acc near">60.7</span></td><td><span class="auc">66.3</span><span class="acc near">59.7</span></td><td><span class="auc near">53.8</span><span class="acc below">48.0</span></td><td><span class="auc near">58.3</span><span class="acc near">54.0</span></td><td class="s"><span class="auc">65.2</span><span class="acc near">57.3</span></td></tr>
+        <tr><td class="model">DDA <small>NeurIPS’25</small></td><td class="s"><span class="auc">91.7</span><span class="acc">83.1</span></td><td><span class="auc">75.9</span><span class="acc">64.2</span></td><td><span class="auc">98.3</span><span class="acc">93.0</span></td><td><span class="auc best">95.7</span><span class="acc best">89.1</span></td><td><span class="auc below">46.0</span><span class="acc below">49.2</span></td><td><span class="auc near">57.0</span><span class="acc near">51.5</span></td><td class="s"><span class="auc best">90.0</span><span class="acc best">81.0</span></td><td><span class="auc best">83.9</span><span class="acc best">73.8</span></td><td><span class="auc">69.6</span><span class="acc near">61.6</span></td><td><span class="auc near">52.8</span><span class="acc near">52.0</span></td><td><span class="auc best">70.5</span><span class="acc near">55.0</span></td><td class="s"><span class="auc best">75.6</span><span class="acc best">68.5</span></td></tr>
+        <tr><td class="model">OmniAID <small>ICML’26</small></td><td class="s"><span class="auc best">94.5</span><span class="acc best">86.4</span></td><td><span class="auc best">95.1</span><span class="acc best">87.2</span></td><td><span class="auc best">99.9</span><span class="acc">97.1</span></td><td><span class="auc">95.6</span><span class="acc">88.7</span></td><td><span class="auc below">36.6</span><span class="acc below">47.3</span></td><td><span class="auc near">50.6</span><span class="acc below">47.1</span></td><td class="s"><span class="auc">79.0</span><span class="acc">68.8</span></td><td><span class="auc">78.1</span><span class="acc">66.9</span></td><td><span class="auc best">70.5</span><span class="acc best">62.8</span></td><td><span class="auc below">42.4</span><span class="acc below">49.0</span></td><td><span class="auc">65.5</span><span class="acc near">51.0</span></td><td class="s"><span class="auc">73.4</span><span class="acc">68.4</span></td></tr>
+        <tr><td class="model">PGC <small>ICML’26</small></td><td class="s"><span class="auc">80.3</span><span class="acc">64.9</span></td><td><span class="auc near">52.6</span><span class="acc below">49.5</span></td><td><span class="auc">94.8</span><span class="acc">87.0</span></td><td><span class="auc">77.9</span><span class="acc">64.7</span></td><td><span class="auc below">38.9</span><span class="acc below">48.2</span></td><td><span class="auc below">25.3</span><span class="acc below">46.8</span></td><td class="s"><span class="auc">81.0</span><span class="acc">71.4</span></td><td><span class="auc">72.0</span><span class="acc">63.0</span></td><td><span class="auc near">61.2</span><span class="acc near">55.3</span></td><td><span class="auc near">56.9</span><span class="acc near">53.0</span></td><td><span class="auc near">50.6</span><span class="acc near">52.0</span></td><td class="s"><span class="auc">62.9</span><span class="acc near">59.6</span></td></tr>
+        <tr><td class="model">SimLBR <small>CVPR’26</small></td><td class="s"><span class="auc">86.9</span><span class="acc">76.9</span></td><td><span class="auc">83.2</span><span class="acc">74.5</span></td><td><span class="auc">92.3</span><span class="acc">81.3</span></td><td><span class="auc">84.9</span><span class="acc">75.5</span></td><td><span class="auc below">32.1</span><span class="acc below">39.5</span></td><td><span class="auc below">26.7</span><span class="acc below">38.8</span></td><td class="s"><span class="auc">66.4</span><span class="acc near">61.5</span></td><td><span class="auc">65.4</span><span class="acc near">60.1</span></td><td><span class="auc near">58.8</span><span class="acc near">55.4</span></td><td><span class="auc near">56.0</span><span class="acc near">55.0</span></td><td><span class="auc near">54.9</span><span class="acc near best">57.0</span></td><td class="s"><span class="auc">64.3</span><span class="acc near">61.4</span></td></tr>
         </tbody>
-      </table>
+        </table>
+        <!-- end zero-shot table -->
       </div>
 
+      <h3>Classifiers trained on UnNat</h3>
+      <p>Small classifiers on frozen backbones, with and without latent blending regularization (LBR).</p>
+      <div class="tablewrap">
+        <!-- begin trained table -->
+        <table class="lb gen">
+        <thead>
+        <tr><th rowspan="3">Classifier</th><th colspan="6" class="span s">UnNat-T1: full synthesis</th><th colspan="5" class="span s">UnNat-T2: instruction edits</th><th rowspan="3" class="s">Mean of all 11</th></tr>
+        <tr class="split"><th colspan="3" class="span s">Training generators</th><th colspan="3" class="span s">Held-out generators</th><th class="span s">Training</th><th colspan="4" class="span s">Held-out editors</th></tr>
+        <tr><th class="s">SD3.5</th><th>FLUX.3</th><th>Taxa&shy;Adapter</th><th class="s">Tree&shy;Adapter</th><th>GPT-Image</th><th>Nano Banana&nbsp;3</th><th class="s">Qwen-Edit-L</th><th class="s">Qwen-Edit</th><th>FLUX.3</th><th>GPT-Image</th><th>Nano Banana&nbsp;3</th></tr>
+        </thead>
+        <tbody>
+        <tr><td class="model">DDA <small>best existing detector</small></td><td class="s"><span class="auc">91.7</span><span class="acc">83.1</span></td><td><span class="auc">75.9</span><span class="acc">64.2</span></td><td><span class="auc">98.3</span><span class="acc">93.0</span></td><td class="s"><span class="auc">95.7</span><span class="acc">89.1</span></td><td><span class="auc below">46.0</span><span class="acc below">49.2</span></td><td><span class="auc near">57.0</span><span class="acc near">51.5</span></td><td class="s"><span class="auc">90.0</span><span class="acc">81.0</span></td><td class="s"><span class="auc">83.9</span><span class="acc">73.8</span></td><td><span class="auc">69.6</span><span class="acc near">61.6</span></td><td><span class="auc near">52.8</span><span class="acc near">52.0</span></td><td><span class="auc">70.5</span><span class="acc near">55.0</span></td><td class="s"><span class="auc">75.6</span><span class="acc">68.5</span></td></tr>
+        <tr class="band"><th colspan="13"><span>General-purpose pretraining</span></th></tr>
+        <tr><td class="model">DINOv3-L/16</td><td class="s"><span class="auc">99.5</span><span class="acc">96.4</span></td><td><span class="auc">99.3</span><span class="acc">96.0</span></td><td><span class="auc">98.7</span><span class="acc">94.5</span></td><td class="s"><span class="auc">98.0</span><span class="acc">92.9</span></td><td><span class="auc">66.4</span><span class="acc near">56.2</span></td><td><span class="auc">83.4</span><span class="acc">66.2</span></td><td class="s"><span class="auc">96.6</span><span class="acc">90.2</span></td><td class="s"><span class="auc">94.1</span><span class="acc">86.8</span></td><td><span class="auc">85.9</span><span class="acc">74.7</span></td><td><span class="auc">72.2</span><span class="acc best">65.0</span></td><td><span class="auc">75.7</span><span class="acc">71.0</span></td><td class="s"><span class="auc">88.2</span><span class="acc">80.9</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc">99.5</span><span class="acc">96.1</span></td><td><span class="auc">99.2</span><span class="acc">95.5</span></td><td><span class="auc">98.5</span><span class="acc">93.9</span></td><td class="s"><span class="auc">98.1</span><span class="acc">93.1</span></td><td><span class="auc">70.5</span><span class="acc near">57.1</span></td><td><span class="auc">83.8</span><span class="acc">66.1</span></td><td class="s"><span class="auc">96.5</span><span class="acc">90.2</span></td><td class="s"><span class="auc">94.1</span><span class="acc best">86.9</span></td><td><span class="auc">86.5</span><span class="acc">75.4</span></td><td><span class="auc">75.8</span><span class="acc">63.0</span></td><td><span class="auc">76.4</span><span class="acc">70.0</span></td><td class="s"><span class="auc">89.0</span><span class="acc">80.7</span></td></tr>
+        <tr><td class="model">SigLIP2-L/16</td><td class="s"><span class="auc best">99.8</span><span class="acc best">97.3</span></td><td><span class="auc best">99.8</span><span class="acc best">97.7</span></td><td><span class="auc">99.5</span><span class="acc">96.6</span></td><td class="s"><span class="auc">98.8</span><span class="acc">94.4</span></td><td><span class="auc best">75.6</span><span class="acc near">57.0</span></td><td><span class="auc">91.4</span><span class="acc">77.4</span></td><td class="s"><span class="auc best">97.4</span><span class="acc">90.9</span></td><td class="s"><span class="auc">94.6</span><span class="acc">85.7</span></td><td><span class="auc">86.2</span><span class="acc">74.6</span></td><td><span class="auc">76.0</span><span class="acc near">58.0</span></td><td><span class="auc">80.9</span><span class="acc">70.0</span></td><td class="s"><span class="auc">90.9</span><span class="acc">81.8</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc best">99.8</span><span class="acc best">97.3</span></td><td><span class="auc best">99.8</span><span class="acc">97.6</span></td><td><span class="auc">99.5</span><span class="acc best">96.8</span></td><td class="s"><span class="auc best">99.2</span><span class="acc best">95.4</span></td><td><span class="auc">74.9</span><span class="acc near">59.1</span></td><td><span class="auc">90.5</span><span class="acc">77.6</span></td><td class="s"><span class="auc best">97.4</span><span class="acc">91.2</span></td><td class="s"><span class="auc">95.0</span><span class="acc">86.5</span></td><td><span class="auc">87.0</span><span class="acc">75.3</span></td><td><span class="auc best">77.7</span><span class="acc near">58.0</span></td><td><span class="auc">80.3</span><span class="acc">70.0</span></td><td class="s"><span class="auc best">91.0</span><span class="acc">82.2</span></td></tr>
+        <tr><td class="model">TIPSv2-L/14</td><td class="s"><span class="auc">99.7</span><span class="acc">96.5</span></td><td><span class="auc">99.7</span><span class="acc">96.5</span></td><td><span class="auc">99.4</span><span class="acc">95.7</span></td><td class="s"><span class="auc">98.6</span><span class="acc">94.3</span></td><td><span class="auc">68.0</span><span class="acc near">57.0</span></td><td><span class="auc">90.1</span><span class="acc best">79.2</span></td><td class="s"><span class="auc">97.1</span><span class="acc best">91.4</span></td><td class="s"><span class="auc best">95.1</span><span class="acc best">86.9</span></td><td><span class="auc">87.3</span><span class="acc">75.6</span></td><td><span class="auc">73.0</span><span class="acc near">58.0</span></td><td><span class="auc best">82.7</span><span class="acc best">77.0</span></td><td class="s"><span class="auc">90.1</span><span class="acc">82.6</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc best">99.8</span><span class="acc best">97.3</span></td><td><span class="auc best">99.8</span><span class="acc">97.1</span></td><td><span class="auc best">99.6</span><span class="acc">96.4</span></td><td class="s"><span class="auc">98.9</span><span class="acc">94.7</span></td><td><span class="auc">71.3</span><span class="acc near">59.6</span></td><td><span class="auc best">91.6</span><span class="acc">78.1</span></td><td class="s"><span class="auc">97.1</span><span class="acc">91.1</span></td><td class="s"><span class="auc best">95.1</span><span class="acc">86.2</span></td><td><span class="auc best">87.9</span><span class="acc best">76.4</span></td><td><span class="auc">74.3</span><span class="acc near">61.0</span></td><td><span class="auc">81.5</span><span class="acc">75.0</span></td><td class="s"><span class="auc">90.6</span><span class="acc best">83.0</span></td></tr>
+        <tr class="band"><th colspan="13"><span>Biodiversity pretraining</span></th></tr>
+        <tr><td class="model">EVA-02-L</td><td class="s"><span class="auc">95.6</span><span class="acc">87.5</span></td><td><span class="auc">94.6</span><span class="acc">86.7</span></td><td><span class="auc">89.9</span><span class="acc">82.2</span></td><td class="s"><span class="auc">80.0</span><span class="acc">69.9</span></td><td><span class="auc">67.5</span><span class="acc near">57.7</span></td><td><span class="auc">71.0</span><span class="acc near">60.7</span></td><td class="s"><span class="auc">88.8</span><span class="acc">80.7</span></td><td class="s"><span class="auc">86.5</span><span class="acc">78.5</span></td><td><span class="auc">76.6</span><span class="acc">68.1</span></td><td><span class="auc near">61.7</span><span class="acc near">57.0</span></td><td><span class="auc">64.6</span><span class="acc near">61.0</span></td><td class="s"><span class="auc">79.7</span><span class="acc">71.8</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc">94.6</span><span class="acc">86.5</span></td><td><span class="auc">93.4</span><span class="acc">85.6</span></td><td><span class="auc">87.9</span><span class="acc">79.5</span></td><td class="s"><span class="auc">80.1</span><span class="acc">70.8</span></td><td><span class="auc">69.0</span><span class="acc near">57.4</span></td><td><span class="auc">70.9</span><span class="acc near">60.5</span></td><td class="s"><span class="auc">88.0</span><span class="acc">80.0</span></td><td class="s"><span class="auc">84.7</span><span class="acc">76.7</span></td><td><span class="auc">75.2</span><span class="acc">66.9</span></td><td><span class="auc near">60.8</span><span class="acc near">60.0</span></td><td><span class="auc">63.1</span><span class="acc near">60.0</span></td><td class="s"><span class="auc">78.9</span><span class="acc">71.3</span></td></tr>
+        <tr><td class="model">MegaDescriptor-L</td><td class="s"><span class="auc">92.9</span><span class="acc">85.2</span></td><td><span class="auc">92.6</span><span class="acc">85.1</span></td><td><span class="auc">91.6</span><span class="acc">84.4</span></td><td class="s"><span class="auc">86.4</span><span class="acc">77.9</span></td><td><span class="auc">66.8</span><span class="acc near best">62.0</span></td><td><span class="auc">70.0</span><span class="acc">67.1</span></td><td class="s"><span class="auc">85.5</span><span class="acc">78.4</span></td><td class="s"><span class="auc">81.1</span><span class="acc">73.1</span></td><td><span class="auc">71.2</span><span class="acc">64.0</span></td><td><span class="auc near">60.4</span><span class="acc near">59.0</span></td><td><span class="auc">64.2</span><span class="acc near">61.0</span></td><td class="s"><span class="auc">78.4</span><span class="acc">72.5</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc">91.6</span><span class="acc">83.8</span></td><td><span class="auc">91.6</span><span class="acc">83.6</span></td><td><span class="auc">90.3</span><span class="acc">82.7</span></td><td class="s"><span class="auc">85.3</span><span class="acc">76.9</span></td><td><span class="auc">66.9</span><span class="acc near">60.6</span></td><td><span class="auc">70.1</span><span class="acc">63.7</span></td><td class="s"><span class="auc">84.2</span><span class="acc">76.3</span></td><td class="s"><span class="auc">79.9</span><span class="acc">72.2</span></td><td><span class="auc">70.9</span><span class="acc">63.7</span></td><td><span class="auc near">61.8</span><span class="acc near">59.0</span></td><td><span class="auc">63.4</span><span class="acc near">59.0</span></td><td class="s"><span class="auc">77.8</span><span class="acc">71.1</span></td></tr>
+        <tr><td class="model">BioCLIP-2-L/14</td><td class="s"><span class="auc">98.7</span><span class="acc">94.0</span></td><td><span class="auc">98.4</span><span class="acc">93.6</span></td><td><span class="auc">97.3</span><span class="acc">91.3</span></td><td class="s"><span class="auc">90.8</span><span class="acc">80.4</span></td><td><span class="auc">64.5</span><span class="acc near">53.0</span></td><td><span class="auc">71.4</span><span class="acc near">54.0</span></td><td class="s"><span class="auc">94.7</span><span class="acc">87.6</span></td><td class="s"><span class="auc">93.0</span><span class="acc">85.6</span></td><td><span class="auc">83.3</span><span class="acc">72.9</span></td><td><span class="auc">72.8</span><span class="acc near">62.0</span></td><td><span class="auc">73.6</span><span class="acc">67.0</span></td><td class="s"><span class="auc">85.3</span><span class="acc">76.5</span></td></tr>
+        <tr class="sub"><td class="model">+ LBR</td><td class="s"><span class="auc">98.8</span><span class="acc">94.4</span></td><td><span class="auc">98.5</span><span class="acc">93.9</span></td><td><span class="auc">96.5</span><span class="acc">89.6</span></td><td class="s"><span class="auc">90.1</span><span class="acc">77.6</span></td><td><span class="auc">62.7</span><span class="acc near">50.7</span></td><td><span class="auc">65.9</span><span class="acc below">49.8</span></td><td class="s"><span class="auc">94.1</span><span class="acc">86.0</span></td><td class="s"><span class="auc">92.3</span><span class="acc">84.1</span></td><td><span class="auc">82.4</span><span class="acc">71.0</span></td><td><span class="auc">73.6</span><span class="acc near">62.0</span></td><td><span class="auc">71.5</span><span class="acc">64.0</span></td><td class="s"><span class="auc">84.2</span><span class="acc">74.8</span></td></tr>
+        </tbody>
+        </table>
+        <!-- end trained table -->
+      </div>
       <h3>Observation-level verification</h3>
       <div class="legend">
         <span class="chip"><span class="dot gp"></span>Vision + metadata</span>
@@ -248,12 +316,13 @@
           <tr><td class="model"><span class="rowchip gp"></span>BioCLIP-2 + GT-Loc + Climplicit</td><td class="best">85.3</td><td class="best">92.5</td><td class="best">95.4</td><td>71.1</td><td class="best">83.6</td><td class="best">99.9</td><td class="best">99.7</td></tr>
           <tr><td class="model"><span class="rowchip gp"></span>SigLIP2 + GT-Loc + Climplicit</td><td>83.0</td><td>89.8</td><td class="best">95.4</td><td class="best">74.1</td><td>73.9</td><td>99.8</td><td>99.4</td></tr>
           <tr><td class="model"><span class="rowchip gp"></span>DINOv3 + GT-Loc + Climplicit</td><td>82.8</td><td>89.7</td><td>95.2</td><td>72.1</td><td>74.2</td><td>99.7</td><td>99.4</td></tr>
-          <tr><td class="model"><span class="rowchip meta"></span>No image (TaxaBind + Climplicit)</td><td>81.1</td><td>87.8</td><td>93.3</td><td>65.7</td><td>71.3</td><td>99.5</td><td>98.9</td></tr>
+          <tr><td class="model"><span class="rowchip meta"></span>No image (GT-Loc + Climplicit)</td><td>82.5</td><td>89.2</td><td>95.1</td><td>67.7</td><td>73.2</td><td>99.6</td><td>98.9</td></tr>
           <tr><td class="model"><span class="rowchip meta"></span>Occurrence prior</td><td>49.2</td><td>47.5</td><td>49.9</td><td>51.3</td><td>45.3</td><td>52.0</td><td>37.2</td></tr>
         </tbody>
       </table>
       </div>
-      <p class="note">Accuracy and AUC (%) on unseen taxa. Best per column in bold.</p>
+      <p class="note">Unseen taxa, %. Best per column in bold.</p>
+      </details>
     </section>
   </div>
 </div>
@@ -263,29 +332,24 @@
   <div class="wrap">
     <section id="screening">
       <span class="kicker">Screening</span>
-      <h2>What evades review?</h2>
-      <p>At a 0.1% false-positive rate, recall falls to 40.1% on instruction edits and 36.7% on metadata
-      counterfactuals &mdash; and the records that evade review lie just beyond species&rsquo; documented
-      ranges and activity windows.</p>
-      <div class="cols">
-        <figure><img src="assets/screening.png" alt="ROC curves and precision-recall at 1% prevalence for the best model per tier"></figure>
-        <figure><img src="assets/consequences.png" alt="Fraction of out-of-range counterfactuals evading review by displacement distance, and evasion by scenario"></figure>
+      <h2>Out of 100 fakes, how many get caught?</h2>
+      <div class="seg light" role="group" aria-label="Genuine photographs wrongly flagged" hidden>
+        <span>False alarms</span><button type="button" data-fpr="0.1" aria-pressed="true">1 in 1,000</button><button type="button" data-fpr="1" aria-pressed="false">1 in 100</button>
       </div>
-    </section>
-  </div>
-</div>
-
-<!-- ======================== analysis ======================== -->
-<div class="band tint-green">
-  <div class="wrap">
-    <section id="analysis">
-      <span class="kicker">Analysis</span>
-      <h2>Representation analysis</h2>
-      <p>Frozen representations are organized by image content and acquisition source, not authenticity
-      &mdash; synthetic and edited images interleave with genuine photographs throughout the embedding space.</p>
-      <figure>
-        <img src="assets/appx_umap.png" alt="UMAP of frozen DINOv3 and BioCLIP-2 embeddings colored by taxonomic group, source dataset, and generators">
-      </figure>
+      <div class="catch" id="catch"></div>
+      <h3 class="slip-title">False records that slip through</h3>
+      <div class="slip" id="slip"></div>
+      <p class="note">Unseen taxa. SigLIP2 for images, BioCLIP-2 with GT-Loc and Climplicit for records.</p>
+      <details class="more">
+        <summary>More figures from the paper</summary>
+        <figure><img loading="lazy" src="assets/strata.png" width="1987" height="1488" alt="How sampling evens out taxonomic groups, regions, climate bands, seasons, years and species"><figcaption>Stratified sampling of the genuine photographs.</figcaption></figure>
+        <figure><img loading="lazy" src="assets/cosine.png" alt="Overlapping distributions of cosine similarity to the nearest genuine photograph for genuine and fake images"><figcaption>Similarity to the nearest genuine photograph barely separates fakes. Dashed lines mark the means.</figcaption></figure>
+        <div class="cols">
+          <figure><img loading="lazy" src="assets/screening.png" alt="ROC curves and precision-recall curves at 1% prevalence for the three tiers"><figcaption>ROC and precision&ndash;recall by tier.</figcaption></figure>
+          <figure><img loading="lazy" src="assets/consequences.png" alt="Fraction of false places evading review by distance, and evasion by scenario"><figcaption>False records that pass review.</figcaption></figure>
+        </div>
+        <figure><img loading="lazy" src="assets/appx_umap.png" width="2025" height="2865" alt="UMAP of frozen DINOv3 and BioCLIP-2 embeddings colored by taxonomic group, source dataset and generator"><figcaption>UMAP of frozen embeddings.</figcaption></figure>
+      </details>
     </section>
   </div>
 </div>
@@ -310,11 +374,12 @@
 <footer>
   <img class="flogo" src="assets/unnat_logo.png" alt="">
   The UnNaturalist Dataset
+  <details class="credits"><summary>Photo credits for the image wall</summary><div id="wall-by"></div></details>
 </footer>
 
 </main>
 <script src="hero.js"></script>
-<script src="game_data.js"></script>
-<script src="game.js"></script>
+<script src="visuals_data.js"></script>
+<script src="visuals.js"></script>
 </body>
 </html>
