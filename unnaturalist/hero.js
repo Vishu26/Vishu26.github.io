@@ -1,152 +1,79 @@
-/* Top of the page: one photograph at a time turns into its edited version as a line sweeps across the card; the next
-   photograph slides in from below. Drag the line to compare. */
+/* Hero: auto-playing drag-to-compare showcase of the five edit scenarios. Dragging pauses it. */
 (function () {
-  const reel = document.getElementById("reel"), nav = document.getElementById("reel-nav");
-  if (!reel) return;
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // picture, what the photograph shows, what the edit did
-  const SCENES = [
-    ["egret", "Great Egret", "heavy rain added"],
-    ["dandelion", "Common Dandelion", "flower turned blue"],
-    ["beeeater", "Little Bee-eaters", "species swapped"],
-    ["fox", "Red Fox", "moved to a forest"],
-    ["parakeet", "Painted Featherflower", "parakeet added"],
+  const c = document.getElementById("compare");
+  if (!c) return;
+  const under = document.getElementById("cmp-under");
+  const top = document.getElementById("cmp-top-img");
+  const scen = document.getElementById("cmp-scen");
+  const cap = document.getElementById("cmp-cap");
+  const A = "assets/hero/";
+  const PAIRS = [
+    { n: "species", tag: "species swap", cap: "Species swap \u2014 Little Bee-eaters become Blue-cheeked Bee-eaters (Qwen-Image-Edit)." },
+    { n: "habitat", tag: "habitat swap", cap: "Habitat swap \u2014 a Mousehole Snake moved to a red sand desert." },
+    { n: "weather", tag: "weather swap", cap: "Weather swap \u2014 fresh snow added around a Meadow Spittlebug." },
+    { n: "trait", tag: "trait edit", cap: "Trait edit \u2014 the Red Roundhead\u2019s cap turned vivid purple." },
+    { n: "insert", tag: "insertion", cap: "Insertion \u2014 a Styan\u2019s Bulbul added to a genuine forest photograph." },
+    { n: "species2", tag: "species swap", cap: "Species swap \u2014 a Small Tortoiseshell becomes a Map butterfly." },
+    { n: "trait2", tag: "trait edit", cap: "Trait edit \u2014 dark spiral bands added to an Eyed Cowrie." },
+    { n: "insert2", tag: "insertion", cap: "Insertion \u2014 a Spinybacked Orbweaver added to a genuine moss photograph." },
   ];
-  const REAL = 1400, SWEEP = 1700, FAKE = 1900, RISE = 900;
+  PAIRS.forEach((p) => { new Image().src = A + p.n + "_real.jpg"; new Image().src = A + p.n + "_fake.jpg"; });
 
-  const first = reel.querySelector(".shot"), line = reel.querySelector(".cmp-line"), button = nav.lastElementChild;
-  function build(src, name, edit) {
-    const shot = first.cloneNode(true), img = shot.querySelector("img");
-    img.removeAttribute("src");
-    img.dataset.src = src;
-    img.alt = "";
-    shot.setAttribute("aria-hidden", "true");
-    shot.querySelector("b").textContent = name;
-    if (edit) { shot.classList.add("fake"); shot.querySelector("span").textContent = "Edited: " + edit; }
-    return reel.insertBefore(shot, line);
-  }
-  const shots = SCENES.map(([key, name, edit], n) => ({
-    real: n ? build(`assets/hero/${key}_genuine.webp`, name) : first,
-    fake: build(`assets/hero/${key}_edited.webp`, name, edit),
-  }));
-  const load = (shot) => {
-    const img = shot.querySelector("img");
-    if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
-    return img.decode().catch(() => {});
-  };
+  let cur = 0, gen = 0, resumeT = null, drag = false;
+  const setPos = (p) => c.style.setProperty("--pos", p + "%");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-  let k = 0, pos = 0, coming = -1, run = 0, timer = 0, drag = false, seen = true, paused = false, moving = [];
-  const wait = (ms) => new Promise((r) => { timer = setTimeout(r, ms); });
-  const see = (shot, on) => { shot.style.visibility = on ? "visible" : "hidden"; };
-  function place(p) {                                    // the line, in per cent of the width; the edit is left of it
-    pos = p;
-    reel.style.setProperty("--pos", p + "%");
-    reel.classList.toggle("rest", p <= 0 || p >= 100);
-    shots[k].fake.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
-    see(shots[k].fake, p > 0);
-    see(shots[k].real, p < 100);
+  function apply(i) {
+    const p = PAIRS[i];
+    under.src = A + p.n + "_fake.jpg";
+    top.src = A + p.n + "_real.jpg";
+    scen.textContent = p.tag;
+    cap.textContent = p.cap;
   }
-  function show(n) {                                     // photograph n, real
-    k = n; coming = -1;
-    shots.forEach((s, i) => {
-      s.real.style.zIndex = i === n ? 1 : 0; s.fake.style.zIndex = i === n ? 2 : 0;
-      s.real.style.transform = s.fake.style.transform = "";
-      see(s.real, i === n); see(s.fake, false);
-    });
-    place(0);
-  }
-  function scene(n) {                                    // a slow zoom out of the picture; the bar fills over the same time
-    moving.forEach((a) => a.cancel());
-    bars.forEach((b, i) => b.setAttribute("aria-current", String(i === n)));
-    if (calm) return;
-    const ms = RISE + REAL + SWEEP + FAKE;
-    const zoom = (shot) => shot.querySelector("img").animate([{ transform: "scale(1.09)" }, { transform: "scale(1)" }], { duration: ms + RISE, fill: "both" });
-    moving = [bars[n].firstChild.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, fill: "both" }), zoom(shots[n].real), zoom(shots[n].fake)];
-  }
-  const freeze = (on) => moving.forEach((a) => { if (on) a.pause(); else if (a.playState === "paused") a.play(); });
 
-  const soft = (x) => 0.5 - Math.cos(Math.PI * x) / 2, softer = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
-  function ramp(ms, me, ease, draw) {                    // draw(0 ... 1)
-    return new Promise((done) => {
+  function sweep(from, to, ms, g) {
+    return new Promise((res) => {
       const t0 = performance.now();
-      requestAnimationFrame(function step(t) {
-        if (me !== run) return done(false);
-        const x = Math.min(1, Math.max(0, t - t0) / ms);
-        draw(ease(x));
-        if (x < 1) requestAnimationFrame(step); else done(true);
-      });
+      (function step(t) {
+        if (g !== gen) return res(false);
+        const k = Math.min(1, (t - t0) / ms);
+        setPos(from + (to - from) * ease(k));
+        if (k < 1) requestAnimationFrame(step); else res(true);
+      })(t0);
     });
   }
-  function sweep(me) {
-    const from = pos;
-    return ramp((SWEEP * (100 - from)) / 100 || 1, me, soft, (e) => place(from + (100 - from) * e));
-  }
-  async function rise(n, me) {
-    await load(shots[n].real);
-    if (me !== run) return false;
-    const up = shots[n].real, old = shots[k];
-    if (!calm && n !== k) {
-      coming = n;
-      const slide = (e) => { up.style.transform = `translateY(${100 - 100 * e}%)`; old.real.style.transform = old.fake.style.transform = `translateY(${-20 * e}%)`; };
-      reel.classList.add("rest");
-      up.style.zIndex = 3; slide(0); see(up, true);
-      scene(n);
-      if (!(await ramp(RISE, me, softer, slide))) return false;
-    } else scene(n);
-    show(n);
-    return true;
-  }
-  async function rest(ms, me) {                          // hold still; wait longer while nobody can see the card
-    await wait(ms);
-    while (me === run && (!seen || document.hidden)) { freeze(true); await wait(300); }
-    if (me === run) freeze(false);
-    return me === run;
-  }
-  async function play() {
-    const me = ++run;
-    freeze(false);
-    while (me === run) {
-      load(shots[k].fake); load(shots[(k + 1) % shots.length].real);
-      if (pos <= 0 && !(await rest(REAL, me))) return;
-      await load(shots[k].fake);
-      if (pos < 100 && !(await sweep(me))) return;
-      if (!(await rest(FAKE, me))) return;
-      if (!(await rise((k + 1) % shots.length, me))) return;
+
+  async function play(g) {
+    while (g === gen) {
+      apply(cur);
+      setPos(93);
+      c.style.opacity = 1;
+      await sleep(650); if (g !== gen) return;
+      if (!(await sweep(93, 7, 2300, g))) return;
+      await sleep(1250); if (g !== gen) return;
+      if (!(await sweep(7, 93, 1800, g))) return;
+      await sleep(400); if (g !== gen) return;
+      c.style.opacity = 0;
+      await sleep(300); if (g !== gen) return;
+      cur = (cur + 1) % PAIRS.length;
     }
   }
-  function hold() {
-    run++;
-    clearTimeout(timer);
-    if (coming >= 0) show(coming);
-  }
 
-  const bars = SCENES.map(([, name], n) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("aria-label", name);
-    b.appendChild(document.createElement("i"));
-    b.addEventListener("click", () => { hold(); rise(n, run).then((ok) => { if (!ok) return; if (paused) freeze(true); else if (!calm) play(); }); });
-    nav.insertBefore(b, button);
-    return b;
+  const manual = (x) => {
+    const r = c.getBoundingClientRect();
+    setPos(Math.max(2, Math.min(98, (100 * (x - r.left)) / r.width)));
+  };
+  c.addEventListener("pointerdown", (e) => {
+    gen++; clearTimeout(resumeT);
+    c.style.opacity = 1; drag = true;
+    c.setPointerCapture(e.pointerId); manual(e.clientX);
   });
-  button.addEventListener("click", () => {
-    paused = !paused;
-    button.setAttribute("aria-label", paused ? "Play" : "Pause");
-    button.classList.toggle("paused", paused);
-    if (paused) { hold(); freeze(true); } else play();
-  });
-
-  const follow = (e) => { const r = reel.getBoundingClientRect(); place(Math.max(0, Math.min(100, (100 * (e.clientX - r.left)) / r.width))); };
-  reel.addEventListener("pointerdown", (e) => { hold(); freeze(true); drag = true; load(shots[k].fake); reel.setPointerCapture(e.pointerId); follow(e); });
-  reel.addEventListener("pointermove", (e) => { if (drag) follow(e); });
-  ["pointerup", "pointercancel"].forEach((t) => reel.addEventListener(t, () => { drag = false; if (!calm && !paused) { hold(); timer = setTimeout(play, 3500); } }));
-  new IntersectionObserver((e) => { seen = e[0].isIntersecting; }).observe(reel);
-
-  nav.hidden = false;
-  button.hidden = calm;
-  reel.classList.add("live");
-  show(0);
-  scene(0);
-  load(shots[0].fake);
-  if (!calm) play();
+  c.addEventListener("pointermove", (e) => { if (drag) manual(e.clientX); });
+  ["pointerup", "pointercancel"].forEach((t) => c.addEventListener(t, () => {
+    drag = false;
+    clearTimeout(resumeT);
+    resumeT = setTimeout(() => { cur = (cur + 1) % PAIRS.length; play(++gen); }, 4500);
+  }));
+  play(gen);
 })();

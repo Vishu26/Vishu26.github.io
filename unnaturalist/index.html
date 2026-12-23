@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/favicon-180.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main>
@@ -48,19 +48,20 @@
       </div>
     </div>
   </header>
-  <!-- ======================== real to fake, one photograph at a time; hero.js adds the other pictures ======================== -->
-  <div class="reel-wrap">
-    <div class="reel" id="reel">
-      <div class="shot">
-        <div class="pic"><img src="assets/hero/egret_genuine.webp" width="682" height="455" alt="Great egret on a bare branch under a blue sky"></div>
-        <p class="say"><b>Great Egret</b><span>Genuine photograph</span></p>
-      </div>
+  <div class="wrap">
+    <!-- ======================== hero: edit showcase ======================== -->
+    <div class="compare" id="compare">
+      <img id="cmp-under" src="assets/hero/species_fake.jpg" alt="Edited biodiversity photograph">
+      <div class="cmp-top"><img id="cmp-top-img" src="assets/hero/species_real.jpg" alt="Genuine biodiversity photograph"></div>
       <div class="cmp-line"></div>
       <div class="cmp-handle">&#x2194;</div>
+      <span class="cmp-scen" id="cmp-scen">species swap</span>
+      <span class="cmp-tag left">genuine</span>
+      <span class="cmp-tag right">edited</span>
     </div>
-    <div class="reel-nav" id="reel-nav" role="group" aria-label="Photographs" hidden><button type="button" class="pause" aria-label="Pause"></button></div>
+    <p class="note center" id="cmp-cap" style="max-width:640px;margin:0 auto 0">Species swap &mdash; Little Bee&#8209;eaters become Blue&#8209;cheeked Bee&#8209;eaters (Qwen&#8209;Image&#8209;Edit).</p>
     <details class="credits"><summary>Photo credits</summary>
-      <p><a href="https://www.inaturalist.org/observations/7998214">katdjuric</a>, <a href="https://www.inaturalist.org/observations/69554556">cotatsu_yadokari</a>, <a href="https://www.inaturalist.org/observations/160657668">Paul Tavares</a>, <a href="https://www.inaturalist.org/observations/148521967">Нина Штейнбреннер</a>, <a href="https://www.inaturalist.org/observations/189313098">Chris Close</a>, on iNaturalist, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a></p>
+      <p><a href="https://www.inaturalist.org/observations/160657668">Paul Tavares</a>, <a href="https://www.inaturalist.org/observations/103168262">rdsage</a>, <a href="https://www.inaturalist.org/observations/36241009">Martin Grimm</a>, <a href="https://www.inaturalist.org/observations/189015963">Pierre-Louis Stenger</a>, <a href="https://www.inaturalist.org/observations/199183689">jltasset</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>), <a href="https://www.inaturalist.org/observations/146799661">Matt Goff</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA</a>), <a href="https://www.inaturalist.org/observations/10801929">Tony Rebelo</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>), <a href="https://www.inaturalist.org/observations/88900443">Олег Кудров</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), on iNaturalist</p>
     </details>
   </div>
 </div>
@@ -366,7 +367,7 @@
 </footer>
 
 </main>
-<script src="hero.js?v=5"></script>
+<script src="hero.js?v=6"></script>
 <script src="visuals_data.js?v=5"></script>
 <script src="visuals.js?v=5"></script>
 </body>

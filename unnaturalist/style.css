@@ -555,44 +555,14 @@ footer .credits p { max-width: 1000px; padding: 0 20px; }
 footer .credits a { color: #fff; }
 footer .credits p a:first-child { font-weight: 700; }
 
-/* ---------- real to fake, at the top ---------- */
-/* starts 1px above the end of the header: the fixed flower pictures there are drawn one pixel too far */
-.reel-wrap { position: relative; margin-top: -1px; padding: 31px max(20px, 50% - 440px) 0; background: #fff; }
-.reel { --pos: 0%; position: relative; container-type: inline-size; display: grid; border-radius: 18px; overflow: hidden; box-shadow: var(--card-sh); }
-.reel.live { cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.shot { grid-area: 1 / 1; display: flex; flex-direction: column; box-shadow: 0 0 40px rgba(5, 16, 10, .45); }
-.shot .pic { aspect-ratio: 3 / 2; overflow: hidden; }
-.shot img { display: block; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; box-shadow: none; pointer-events: none; }
-.say { position: relative; flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 2px 24px; margin: -1px 0 0; padding: 17px 28px 19px; background: #fbf3e2; color: var(--green-deep); text-align: left; }
-.say b { font: 600 clamp(21px, 3.4cqw, 31px)/1.2 "Fraunces", Georgia, serif; letter-spacing: -.012em; }
-.say span { font-size: clamp(15px, 1.95cqw, 18px); font-weight: 500; line-height: 1.35; }
-.shot.fake .say { background: #0b1c14; color: #fff; }
-.shot.fake .say span { color: #ffc154; }
-@container (max-width: 560px) {
-  .say { flex-direction: column; padding: 12px 16px 14px; }
-}
-.reel .cmp-line, .reel .cmp-handle { z-index: 3; pointer-events: none; }
-.reel .cmp-line { width: 4px; margin-left: -2px; background: #ffb83d; box-shadow: 0 0 22px 3px rgba(255, 184, 61, .55); }
-.reel .cmp-handle { opacity: 0; transition: opacity .25s; }
-.reel.live:hover .cmp-handle, .reel.live:active .cmp-handle { opacity: 1; }
-.reel.rest .cmp-line, .reel:not(.live) .cmp-line, .reel:not(.live) .cmp-handle { visibility: hidden; }
-.reel-nav { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 12px; }
-.reel-nav[hidden] { display: none; }
-.reel-nav button { width: 46px; height: 24px; padding: 0 4px; border: 0; background: none; cursor: pointer; }
-.reel-nav button i { display: block; height: 4px; border-radius: 2px; background: var(--green); transform: scaleX(0); transform-origin: left; }
-.reel-nav button:not(.pause) { background: linear-gradient(#dbe4dc, #dbe4dc) center / calc(100% - 8px) 4px no-repeat; }
-.reel-nav button[aria-current="true"] i { transform: none; }
-.reel-nav .pause { width: 28px; background: linear-gradient(90deg, var(--muted) 3px, transparent 3px 6px, var(--muted) 6px) center / 9px 11px no-repeat; }
-.reel-nav .pause.paused { background: none; }
-.reel-nav .pause.paused::before { content: ""; display: block; margin: 0 auto; width: 0; border: 6px solid transparent; border-left: 10px solid var(--muted); border-right: 0; }
-.reel-nav .pause[hidden] { display: none; }
+/* ---------- animation at the top ---------- */
+/* full width, and starts 1px above the end of the header: the fixed flower pictures there are drawn one pixel too far */
+.hero-band > .wrap { position: relative; max-width: none; margin-top: -1px; padding: 1px max(46px, 50% - var(--maxw) / 2 + 46px) 0; background: #fff; }
+@media (max-width: 720px) { .hero-band > .wrap { padding: 1px 20px 0; } }
+.hero-band .compare { touch-action: pan-y; }
 .credits { margin: 6px 0 0; text-align: center; font-size: 13.5px; color: var(--muted); }
 .credits summary { display: inline-block; cursor: pointer; }
 .credits p { margin: 4px auto 0; max-width: 760px; }
-@media (max-width: 720px) {
-  .reel-wrap { padding: 31px 12px 0; }
-  .reel { border-radius: 14px; }
-}
 
 /* ---------- drag to compare ---------- */
 .compare {
