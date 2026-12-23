@@ -1,93 +1,152 @@
-/* Top of the page: seven species, each as a genuine photograph, a generated image, an edit and a false record.
-   One line sweeps the whole mosaic from one state to the next. Dragging the line or choosing a state takes over. */
+/* Top of the page: one photograph at a time turns into its edited version as a line sweeps across the card; the next
+   photograph slides in from below. Drag the line to compare. */
 (function () {
-  const stage = document.getElementById("stage"), steps = document.getElementById("steps");
-  if (!stage) return;
+  const reel = document.getElementById("reel"), nav = document.getElementById("reel-nav");
+  if (!reel) return;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // generator of the synthesized image, kind of edit, true value, false value of the record
-  const TILES = {
-    bee: ["FLUX.3", "Species swap", "Honey bee", "Bumble bee"],
-    agaric: ["TaxaAdapter", "Insertion", "18 September", "15 March"],
-    fox: ["SD3.5 Large", "Habitat swap", "Siberia", "Mexico"],
-    butterfly: ["Nano Banana 3", "Trait edit", "7 May", "15 January"],
-    egret: ["TreeAdapter", "Weather swap", "Costa Rica", "Siberia"],
-    dandelion: ["GPT-Image 2.6", "Trait edit", "Dandelion", "Golden wattle"],
-    kestrel: ["SD3.5 Large", "Weather swap", "Argentina", "Russia"],
-  };
-  const genuine = stage.querySelector(".layer"), line = stage.querySelector(".cmp-line");
-  const layers = [genuine, ...["fake", "edit", "real"].map((kind, n) => {
-    const layer = genuine.cloneNode(true);
-    layer.setAttribute("aria-hidden", "true");
-    layer.querySelectorAll("figure").forEach((f) => {
-      const t = TILES[f.dataset.t], cap = document.createElement("figcaption");
-      f.querySelector("img").src = `assets/hero/${f.dataset.t}_${kind}.webp`;
-      if (n < 2) cap.textContent = t[n]; else cap.innerHTML = `<s>${t[2]}</s><b>${t[3]}</b>`;
-      f.appendChild(cap);
-    });
-    stage.insertBefore(layer, line);
-    return layer;
-  })];
+  // picture, what the photograph shows, what the edit did
+  const SCENES = [
+    ["egret", "Great Egret", "heavy rain added"],
+    ["dandelion", "Common Dandelion", "flower turned blue"],
+    ["beeeater", "Little Bee-eaters", "species swapped"],
+    ["fox", "Red Fox", "moved to a forest"],
+    ["parakeet", "Painted Featherflower", "parakeet added"],
+  ];
+  const REAL = 1400, SWEEP = 1700, FAKE = 1900, RISE = 900;
 
-  const HOLD = 1900, SWEEP = 2700, buttons = Array.from(steps.querySelectorAll("button"));
-  let left = 1, right = 0, pos = 0, run = 0, timer = 0, drag = false, seen = true;
+  const first = reel.querySelector(".shot"), line = reel.querySelector(".cmp-line"), button = nav.lastElementChild;
+  function build(src, name, edit) {
+    const shot = first.cloneNode(true), img = shot.querySelector("img");
+    img.removeAttribute("src");
+    img.dataset.src = src;
+    img.alt = "";
+    shot.setAttribute("aria-hidden", "true");
+    shot.querySelector("b").textContent = name;
+    if (edit) { shot.classList.add("fake"); shot.querySelector("span").textContent = "Edited: " + edit; }
+    return reel.insertBefore(shot, line);
+  }
+  const shots = SCENES.map(([key, name, edit], n) => ({
+    real: n ? build(`assets/hero/${key}_genuine.webp`, name) : first,
+    fake: build(`assets/hero/${key}_edited.webp`, name, edit),
+  }));
+  const load = (shot) => {
+    const img = shot.querySelector("img");
+    if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
+    return img.decode().catch(() => {});
+  };
+
+  let k = 0, pos = 0, coming = -1, run = 0, timer = 0, drag = false, seen = true, paused = false, moving = [];
   const wait = (ms) => new Promise((r) => { timer = setTimeout(r, ms); });
-  function place(p) {
+  const see = (shot, on) => { shot.style.visibility = on ? "visible" : "hidden"; };
+  function place(p) {                                    // the line, in per cent of the width; the edit is left of it
     pos = p;
-    stage.style.setProperty("--pos", p + "%");
-    stage.classList.toggle("rest", p <= 0 || p >= 100);
-    layers[left].style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+    reel.style.setProperty("--pos", p + "%");
+    reel.classList.toggle("rest", p <= 0 || p >= 100);
+    shots[k].fake.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+    see(shots[k].fake, p > 0);
+    see(shots[k].real, p < 100);
   }
-  function pair(a, b) {                                  // state a left of the line, state b right of it
-    left = a; right = b;
-    layers.forEach((l, i) => { l.style.zIndex = i === a ? 2 : i === b ? 1 : 0; l.style.clipPath = ""; l.style.visibility = i === a || i === b ? "visible" : "hidden"; });
+  function show(n) {                                     // photograph n, real
+    k = n; coming = -1;
+    shots.forEach((s, i) => {
+      s.real.style.zIndex = i === n ? 1 : 0; s.fake.style.zIndex = i === n ? 2 : 0;
+      s.real.style.transform = s.fake.style.transform = "";
+      see(s.real, i === n); see(s.fake, false);
+    });
+    place(0);
   }
-  const mark = (k, part) => buttons.forEach((b, i) => {
-    b.setAttribute("aria-pressed", String(i === k));
-    b.style.setProperty("--done", i === k ? part : 0);
-  });
-  function sweep(k, end, me) {                           // move the line to one side; state k is what then fills the mosaic
+  function scene(n) {                                    // a slow zoom out of the picture; the bar fills over the same time
+    moving.forEach((a) => a.cancel());
+    bars.forEach((b, i) => b.setAttribute("aria-current", String(i === n)));
+    if (calm) return;
+    const ms = RISE + REAL + SWEEP + FAKE;
+    const zoom = (shot) => shot.querySelector("img").animate([{ transform: "scale(1.09)" }, { transform: "scale(1)" }], { duration: ms + RISE, fill: "both" });
+    moving = [bars[n].firstChild.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: ms, fill: "both" }), zoom(shots[n].real), zoom(shots[n].fake)];
+  }
+  const freeze = (on) => moving.forEach((a) => { if (on) a.pause(); else if (a.playState === "paused") a.play(); });
+
+  const soft = (x) => 0.5 - Math.cos(Math.PI * x) / 2, softer = (x) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
+  function ramp(ms, me, ease, draw) {                    // draw(0 ... 1)
     return new Promise((done) => {
-      const from = pos, t0 = performance.now(), ms = SWEEP * Math.abs(end - from) / 100 || 1;
+      const t0 = performance.now();
       requestAnimationFrame(function step(t) {
         if (me !== run) return done(false);
-        const x = Math.min(1, Math.max(0, t - t0) / ms), e = 0.5 - Math.cos(Math.PI * x) / 2;
-        place(from + (end - from) * e);
-        mark(k, e);
+        const x = Math.min(1, Math.max(0, t - t0) / ms);
+        draw(ease(x));
         if (x < 1) requestAnimationFrame(step); else done(true);
       });
     });
   }
-  const now = () => (pos >= 50 ? left : right);
-  function go(k, me) {                                   // the line returns from the side where it last stopped
-    const from = now(), end = pos < 50 ? 100 : 0;
-    if (from === k) return sweep(k, 100 - end, me);
-    if (end) { pair(k, from); place(0); } else { pair(from, k); place(100); }
-    if (calm) { place(end); mark(k, 1); return Promise.resolve(true); }
-    return sweep(k, end, me);
+  function sweep(me) {
+    const from = pos;
+    return ramp((SWEEP * (100 - from)) / 100 || 1, me, soft, (e) => place(from + (100 - from) * e));
+  }
+  async function rise(n, me) {
+    await load(shots[n].real);
+    if (me !== run) return false;
+    const up = shots[n].real, old = shots[k];
+    if (!calm && n !== k) {
+      coming = n;
+      const slide = (e) => { up.style.transform = `translateY(${100 - 100 * e}%)`; old.real.style.transform = old.fake.style.transform = `translateY(${-20 * e}%)`; };
+      reel.classList.add("rest");
+      up.style.zIndex = 3; slide(0); see(up, true);
+      scene(n);
+      if (!(await ramp(RISE, me, softer, slide))) return false;
+    } else scene(n);
+    show(n);
+    return true;
+  }
+  async function rest(ms, me) {                          // hold still; wait longer while nobody can see the card
+    await wait(ms);
+    while (me === run && (!seen || document.hidden)) { freeze(true); await wait(300); }
+    if (me === run) freeze(false);
+    return me === run;
   }
   async function play() {
     const me = ++run;
-    if (pos > 0 && pos < 100) await sweep(now(), pos >= 50 ? 100 : 0, me);
+    freeze(false);
     while (me === run) {
-      await wait(HOLD);
-      while (me === run && (!seen || document.hidden)) await wait(400);
-      const k = (now() + 1) % 4;
-      await Promise.all(Array.from(layers[k].querySelectorAll("img"), (i) => i.decode().catch(() => {})));
-      if (me !== run) return;
-      await go(k, me);
+      load(shots[k].fake); load(shots[(k + 1) % shots.length].real);
+      if (pos <= 0 && !(await rest(REAL, me))) return;
+      await load(shots[k].fake);
+      if (pos < 100 && !(await sweep(me))) return;
+      if (!(await rest(FAKE, me))) return;
+      if (!(await rise((k + 1) % shots.length, me))) return;
     }
   }
-  const hold = () => { run++; clearTimeout(timer); };
+  function hold() {
+    run++;
+    clearTimeout(timer);
+    if (coming >= 0) show(coming);
+  }
 
-  buttons.forEach((b, k) => b.addEventListener("click", () => { hold(); go(k, run); }));
-  const follow = (e) => { const r = stage.getBoundingClientRect(); place(Math.max(0, Math.min(100, (100 * (e.clientX - r.left)) / r.width))); mark(now(), 1); };
-  stage.addEventListener("pointerdown", (e) => { hold(); drag = true; stage.setPointerCapture(e.pointerId); follow(e); });
-  stage.addEventListener("pointermove", (e) => { if (drag) follow(e); });
-  ["pointerup", "pointercancel"].forEach((t) => stage.addEventListener(t, () => { drag = false; if (!calm) { hold(); timer = setTimeout(play, 4500); } }));
-  new IntersectionObserver((e) => { seen = e[0].isIntersecting; }).observe(stage);
+  const bars = SCENES.map(([, name], n) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", name);
+    b.appendChild(document.createElement("i"));
+    b.addEventListener("click", () => { hold(); rise(n, run).then((ok) => { if (!ok) return; if (paused) freeze(true); else if (!calm) play(); }); });
+    nav.insertBefore(b, button);
+    return b;
+  });
+  button.addEventListener("click", () => {
+    paused = !paused;
+    button.setAttribute("aria-label", paused ? "Play" : "Pause");
+    button.classList.toggle("paused", paused);
+    if (paused) { hold(); freeze(true); } else play();
+  });
 
-  steps.hidden = false;
-  stage.classList.add("live");
-  pair(1, 0);
-  if (calm) { place(50); mark(1, 1); } else { place(0); mark(0, 1); play(); }
+  const follow = (e) => { const r = reel.getBoundingClientRect(); place(Math.max(0, Math.min(100, (100 * (e.clientX - r.left)) / r.width))); };
+  reel.addEventListener("pointerdown", (e) => { hold(); freeze(true); drag = true; load(shots[k].fake); reel.setPointerCapture(e.pointerId); follow(e); });
+  reel.addEventListener("pointermove", (e) => { if (drag) follow(e); });
+  ["pointerup", "pointercancel"].forEach((t) => reel.addEventListener(t, () => { drag = false; if (!calm && !paused) { hold(); timer = setTimeout(play, 3500); } }));
+  new IntersectionObserver((e) => { seen = e[0].isIntersecting; }).observe(reel);
+
+  nav.hidden = false;
+  button.hidden = calm;
+  reel.classList.add("live");
+  show(0);
+  scene(0);
+  load(shots[0].fake);
+  if (!calm) play();
 })();

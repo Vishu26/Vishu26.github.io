@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/favicon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main>
@@ -48,31 +48,19 @@
       </div>
     </div>
   </header>
-  <!-- ======================== animated mosaic; hero.js adds the other three states ======================== -->
-  <div class="morph">
-    <div class="panel">
-      <div class="steps" id="steps" role="group" aria-label="What the mosaic shows" hidden>
-        <button type="button" aria-pressed="true">Genuine</button>
-        <button type="button" aria-pressed="false">Generated</button>
-        <button type="button" aria-pressed="false">Edited</button>
-        <button type="button" aria-pressed="false">False record</button>
+  <!-- ======================== real to fake, one photograph at a time; hero.js adds the other pictures ======================== -->
+  <div class="reel-wrap">
+    <div class="reel" id="reel">
+      <div class="shot">
+        <div class="pic"><img src="assets/hero/egret_genuine.webp" width="682" height="455" alt="Great egret on a bare branch under a blue sky"></div>
+        <p class="say"><b>Great Egret</b><span>Genuine photograph</span></p>
       </div>
-      <div class="stage" id="stage">
-        <div class="layer">
-          <figure data-t="bee"><img src="assets/hero/bee_real.webp" width="440" height="440" alt="Honey bee on a white daisy"></figure>
-          <figure data-t="agaric"><img src="assets/hero/agaric_real.webp" width="440" height="440" alt="Fly agaric in a forest"></figure>
-          <figure data-t="fox"><img src="assets/hero/fox_real.webp" width="720" height="720" alt="Red fox standing on snow"></figure>
-          <figure data-t="butterfly"><img src="assets/hero/butterfly_real.webp" width="440" height="440" alt="European peacock butterfly on dry leaves"></figure>
-          <figure data-t="egret"><img src="assets/hero/egret_real.webp" width="440" height="440" alt="Great egret on a bare branch"></figure>
-          <figure data-t="dandelion"><img src="assets/hero/dandelion_real.webp" width="440" height="440" alt="Yellow dandelion held between two fingers"></figure>
-          <figure data-t="kestrel"><img src="assets/hero/kestrel_real.webp" width="440" height="440" alt="American kestrel on a branch"></figure>
-        </div>
-        <div class="cmp-line"></div>
-        <div class="cmp-handle">&#x2194;</div>
-      </div>
+      <div class="cmp-line"></div>
+      <div class="cmp-handle">&#x2194;</div>
     </div>
+    <div class="reel-nav" id="reel-nav" role="group" aria-label="Photographs" hidden><button type="button" class="pause" aria-label="Pause"></button></div>
     <details class="credits"><summary>Photo credits</summary>
-      <p><a href="https://www.inaturalist.org/observations/148521967">Нина Штейнбреннер</a>, <a href="https://www.inaturalist.org/observations/104559630">Carol Page</a>, <a href="https://www.inaturalist.org/observations/244611629">iainbcunningham</a>, <a href="https://www.inaturalist.org/observations/160349665">vlasovav</a>, <a href="https://www.inaturalist.org/observations/7998214">katdjuric</a>, <a href="https://www.inaturalist.org/observations/69554556">cotatsu_yadokari</a>, <a href="https://www.inaturalist.org/observations/240241905">Nicolás Montaño Rasch</a>, on iNaturalist, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a></p>
+      <p><a href="https://www.inaturalist.org/observations/7998214">katdjuric</a>, <a href="https://www.inaturalist.org/observations/69554556">cotatsu_yadokari</a>, <a href="https://www.inaturalist.org/observations/160657668">Paul Tavares</a>, <a href="https://www.inaturalist.org/observations/148521967">Нина Штейнбреннер</a>, <a href="https://www.inaturalist.org/observations/189313098">Chris Close</a>, on iNaturalist, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a></p>
     </details>
   </div>
 </div>
@@ -136,19 +124,19 @@
       <h2>Three ways to fake an observation</h2>
       <div class="pickrow">
         <div class="picker" id="picker" role="group" aria-label="Photograph to fake"></div>
-        <p class="picked" id="picked"><b>Western Honey Bee</b> <i>Apis mellifera</i></p>
+        <p class="picked" id="picked"><b>Great Egret</b> <i>Ardea alba</i></p>
       </div>
 
       <div class="tierhead"><span class="tno t1">UnNat-T1</span><h3>Full synthesis</h3><span>380k images, six generators</span></div>
       <div class="mosaic">
-        <figure class="tile src"><img data-gen="real" src="assets/sets/bee_real.webp" width="900" height="837" alt="Genuine photograph of a Western Honey Bee"><figcaption>Genuine photograph<small id="set-credit"></small></figcaption></figure>
+        <figure class="tile src"><img data-gen="real" src="assets/sets/egret_real.webp" width="682" height="682" alt="Genuine photograph of a Great Egret"><figcaption>Genuine photograph<small id="set-credit"></small></figcaption></figure>
         <!-- begin t1 tiles -->
-        <figure class="tile"><img data-gen="sd35" src="assets/sets/bee_sd35.webp" width="360" height="360" alt="Western Honey Bee generated by SD3.5 Large"><figcaption><a href="https://huggingface.co/stabilityai/stable-diffusion-3.5-large">SD3.5 Large</a><small>125,208</small></figcaption></figure>
-        <figure class="tile"><img data-gen="flux3" src="assets/sets/bee_flux3.webp" width="360" height="360" alt="Western Honey Bee generated by FLUX.3 Image Klein"><figcaption><a href="https://huggingface.co/black-forest-labs/flux-3-image-klein">FLUX.3 Image Klein</a><small>125,609</small></figcaption></figure>
-        <figure class="tile"><img data-gen="taxaadapter" src="assets/sets/bee_taxaadapter.webp" width="360" height="360" alt="Western Honey Bee generated by TaxaAdapter"><figcaption><a href="https://huggingface.co/mridulk/TaxaAdapter">TaxaAdapter</a><small>125,057</small></figcaption></figure>
-        <figure class="tile held"><img data-gen="tree" src="assets/sets/bee_tree.webp" width="360" height="360" alt="Western Honey Bee generated by TreeAdapter"><figcaption><a href="https://arxiv.org/abs/2607.24215">TreeAdapter</a><small>4,277</small></figcaption></figure>
-        <figure class="tile held"><img data-gen="gpt" src="assets/sets/bee_gpt.webp" width="360" height="360" alt="Western Honey Bee generated by GPT-Image 2.6"><figcaption>GPT-Image 2.6<small>100</small></figcaption></figure>
-        <figure class="tile held"><img data-gen="nb3" src="assets/sets/bee_nb3.webp" width="360" height="360" alt="Western Honey Bee generated by Nano Banana 3"><figcaption>Nano Banana 3<small>100</small></figcaption></figure>
+        <figure class="tile"><img data-gen="sd35" src="assets/sets/egret_sd35.webp" width="360" height="360" alt="Great Egret generated by SD3.5 Large"><figcaption><a href="https://huggingface.co/stabilityai/stable-diffusion-3.5-large">SD3.5 Large</a><small>125,208</small></figcaption></figure>
+        <figure class="tile"><img data-gen="flux3" src="assets/sets/egret_flux3.webp" width="360" height="360" alt="Great Egret generated by FLUX.3 Image Klein"><figcaption><a href="https://huggingface.co/black-forest-labs/flux-3-image-klein">FLUX.3 Image Klein</a><small>125,609</small></figcaption></figure>
+        <figure class="tile"><img data-gen="taxaadapter" src="assets/sets/egret_taxaadapter.webp" width="360" height="360" alt="Great Egret generated by TaxaAdapter"><figcaption><a href="https://huggingface.co/mridulk/TaxaAdapter">TaxaAdapter</a><small>125,057</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="tree" src="assets/sets/egret_tree.webp" width="360" height="360" alt="Great Egret generated by TreeAdapter"><figcaption><a href="https://arxiv.org/abs/2607.24215">TreeAdapter</a><small>4,277</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="gpt" src="assets/sets/egret_gpt.webp" width="360" height="360" alt="Great Egret generated by GPT-Image 2.6"><figcaption>GPT-Image 2.6<small>100</small></figcaption></figure>
+        <figure class="tile held"><img data-gen="nb3" src="assets/sets/egret_nb3.webp" width="360" height="360" alt="Great Egret generated by Nano Banana 3"><figcaption>Nano Banana 3<small>100</small></figcaption></figure>
         <!-- end t1 tiles -->
       </div>
 
@@ -156,16 +144,16 @@
         <div>
           <div class="tierhead"><span class="tno t2">UnNat-T2</span><h3>Instruction edits</h3><span>201k images</span></div>
           <div class="compare small" id="edit">
-            <img data-gen="edit" src="assets/sets/bee_edit.webp" alt="Edited photograph">
-            <div class="cmp-top"><img data-gen="real" src="assets/sets/bee_real.webp" alt="Genuine photograph"></div>
+            <img data-gen="edit" src="assets/sets/egret_edit.webp" alt="Edited photograph">
+            <div class="cmp-top"><img data-gen="real" src="assets/sets/egret_real.webp" alt="Genuine photograph"></div>
             <div class="cmp-line"></div>
             <div class="cmp-handle">&#x2194;</div>
-            <span class="cmp-scen" id="edit-type">Species swap</span>
+            <span class="cmp-scen" id="edit-type">Weather swap</span>
             <span class="cmp-tag left">genuine</span>
             <span class="cmp-tag right">edited</span>
             <input type="range" min="0" max="100" value="50" aria-label="Compare genuine and edited">
           </div>
-          <p class="cap" id="edit-cap">Swapped for a bumble bee, by Qwen-Image-Edit</p>
+          <p class="cap" id="edit-cap">Clear sky turned to heavy rain, by FLUX.3 Image Klein</p>
           <!-- begin t2 counts -->
           <ul class="bars">
             <li><span><a href="https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning">Qwen-Image-Edit Lightning</a></span><b>182,234</b><i style="width:100.00%"></i></li>
@@ -181,9 +169,9 @@
           <div class="record" id="record">
             <div class="recmap" id="recmap"></div>
             <dl id="recfields">
-              <div class="bad"><dt>Species</dt><dd><s>Western Honey Bee</s> Common Eastern Bumble Bee</dd></div>
-              <div><dt>Date</dt><dd>21 Dec 2021</dd></div>
-              <div><dt>Place</dt><dd>Hobart, Australia</dd></div>
+              <div><dt>Species</dt><dd>Great Egret</dd></div>
+              <div><dt>Date</dt><dd>5 Feb 2011</dd></div>
+              <div class="bad"><dt>Place</dt><dd><s>Guanacaste, Costa Rica</s> Khanty-Mansiysk, Russia<small>388 km outside its known range</small></dd></div>
             </dl>
           </div>
           <p class="cap">The photograph stays the same. One field is false.</p>
@@ -378,8 +366,8 @@
 </footer>
 
 </main>
-<script src="hero.js"></script>
-<script src="visuals_data.js"></script>
-<script src="visuals.js"></script>
+<script src="hero.js?v=5"></script>
+<script src="visuals_data.js?v=5"></script>
+<script src="visuals.js?v=5"></script>
 </body>
 </html>

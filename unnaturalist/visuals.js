@@ -118,7 +118,7 @@
       press(all("button", picker), (b) => b.dataset.key === s.key);
       all("[data-gen]", root).forEach((i) => {
         i.src = `assets/sets/${s.key}_${i.dataset.gen}.webp`;
-        i.alt = i.alt.replace(i.dataset.name || "Western Honey Bee", s.name);
+        i.alt = i.alt.replace(i.dataset.name || "Great Egret", s.name);
         i.dataset.name = s.name;
       });
       $("picked").innerHTML = `<b>${s.name}</b> <i>${s.sci}</i>`;
