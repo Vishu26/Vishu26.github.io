@@ -556,7 +556,8 @@ footer .credits a { color: #fff; }
 footer .credits p a:first-child { font-weight: 700; }
 
 /* ---------- real to fake, at the top ---------- */
-.reel-wrap { max-width: 920px; margin: 30px auto 0; padding: 0 20px; }
+/* starts 1px above the end of the header: the fixed flower pictures there are drawn one pixel too far */
+.reel-wrap { position: relative; margin-top: -1px; padding: 31px max(20px, 50% - 440px) 0; background: #fff; }
 .reel { --pos: 0%; position: relative; container-type: inline-size; display: grid; border-radius: 18px; overflow: hidden; box-shadow: var(--card-sh); }
 .reel.live { cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .shot { grid-area: 1 / 1; display: flex; flex-direction: column; box-shadow: 0 0 40px rgba(5, 16, 10, .45); }
@@ -589,7 +590,7 @@ footer .credits p a:first-child { font-weight: 700; }
 .credits summary { display: inline-block; cursor: pointer; }
 .credits p { margin: 4px auto 0; max-width: 760px; }
 @media (max-width: 720px) {
-  .reel-wrap { padding: 0 12px; }
+  .reel-wrap { padding: 31px 12px 0; }
   .reel { border-radius: 14px; }
 }
 
