@@ -274,8 +274,8 @@
   /* ---------- caught or missed at a fixed false-alarm rate ---------- */
   (function () {
     // recall and share of false records that pass, in %, at 0.1% and 1% false positives on unseen taxa
-    const CAUGHT = [["t1", "Full synthesis", 81.5, 95.1], ["t2", "Instruction edits", 40.1, 57.8], ["t3", "Metadata counterfactuals", 36.7, 58.6]];
-    const PASS = [["Wrong date", 99.5, 95.4], ["Look-alike species", 92.4, 74.6], ["Wrong place", 65.6, 36.2], ["Claimed invasive species", 18.3, 3.8], ["Claimed endangered species", 10.9, 2.4]];
+    const CAUGHT = [["t1", "Full synthesis", 77.8, 93.2], ["t2", "Instruction edits", 40.0, 59.7], ["t3", "Metadata counterfactuals", 37.8, 58.6]];
+    const PASS = [["Wrong date", 99.3, 95.4], ["Look-alike species", 91.7, 74.7], ["Wrong place", 64.3, 36.4], ["Claimed invasive species", 17.2, 3.6], ["Claimed endangered species", 10.3, 2.5]];
     const cards = CAUGHT.map(([tier, name]) => {
       const c = el("div", { className: tier }, $("catch")), b = el("b", {}, c);
       el("span", { textContent: name }, c);
@@ -285,7 +285,7 @@
     });
     const bars = PASS.map(([name]) => { const r = el("div", {}, $("slip")); el("span", { textContent: name }, r); const t = el("span", {}, r); return { i: el("i", {}, t), b: el("b", {}, r) }; });
     function show(k) {
-      CAUGHT.forEach((r, n) => { cards[n].b.textContent = r[k + 1] + "%"; cards[n].dots.forEach((d, j) => d.classList.toggle("hit", j < Math.round(r[k + 1]))); });
+      CAUGHT.forEach((r, n) => { cards[n].b.textContent = r[k + 1].toFixed(1) + "%"; cards[n].dots.forEach((d, j) => d.classList.toggle("hit", j < Math.round(r[k + 1]))); });
       PASS.forEach((r, n) => { bars[n].i.style.width = r[k] + "%"; bars[n].b.textContent = r[k].toFixed(1) + "%"; });
     }
     const seg = $("screening").querySelector(".seg"), buttons = all("button", seg);
