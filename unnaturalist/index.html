@@ -59,7 +59,7 @@
       <span class="cmp-tag left">genuine</span>
       <span class="cmp-tag right">edited</span>
     </div>
-    <p class="note center" id="cmp-cap" style="max-width:640px;margin:0 auto 0">Species swap &mdash; Little Bee&#8209;eaters become Blue&#8209;cheeked Bee&#8209;eaters (Qwen&#8209;Image&#8209;Edit).</p>
+    <p class="note center" id="cmp-cap" style="max-width:640px;margin:0 auto 0">Species swap &mdash; Little Bee&#8209;eaters become Blue&#8209;cheeked Bee&#8209;eaters (Qwen&#8209;Image&#8209;Edit Lightning).</p>
     <details class="credits"><summary>Photo credits</summary>
       <p><a href="https://www.inaturalist.org/observations/160657668">Paul Tavares</a>, <a href="https://www.inaturalist.org/observations/103168262">rdsage</a>, <a href="https://www.inaturalist.org/observations/36241009">Martin Grimm</a>, <a href="https://www.inaturalist.org/observations/189015963">Pierre-Louis Stenger</a>, <a href="https://www.inaturalist.org/observations/199183689">jltasset</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>), <a href="https://www.inaturalist.org/observations/146799661">Matt Goff</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA</a>), <a href="https://www.inaturalist.org/observations/10801929">Tony Rebelo</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA</a>), <a href="https://www.inaturalist.org/observations/88900443">Олег Кудров</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>), on iNaturalist</p>
     </details>
@@ -99,20 +99,21 @@
   <div class="wrap">
     <section id="abstract">
       <h2>Abstract</h2>
-      <p>Citizen-science platforms rely on crowdsourced images to document species occurrences, while flagging
-      manipulated observations remains largely a manual process. Recent generative models can synthesize
-      realistic species images and modify diagnostic traits, challenging the reliability of biodiversity
-      observations. We introduce <b>The UnNaturalist Dataset</b>, to our knowledge the first large-scale
-      dataset for training and benchmarking detectors of AI-generated and manipulated biodiversity
-      observations. It comprises 508k real and 583k synthetic or edited image files spanning 137k taxa,
-      alongside 753k metadata verification records. We consider full-image synthesis, biologically motivated
-      image editing, and species, location, and time counterfactuals. Existing detectors exhibit limited
-      performance, while classifiers on frozen representations reach 97.2% and 84.2% accuracy on unseen taxa
-      for full synthesis and targeted edits, respectively. Multimodal verification achieves 92.5% AUC. Our
-      analyses reveal challenges in cross-generator generalization, asymmetric transfer between synthesis and
-      editing, and the complementary roles of general-purpose and biological representations. These findings
-      motivate novel detection algorithms that account for fine-grained biological semantics, localized
-      synthetic content, and ecological consistency.</p>
+      <p>Citizen-science platforms rely on crowdsourced images to document species occurrences, but recent
+      generative models can synthesize realistic species images and modify diagnostic traits. Flagging
+      manipulated observations remains largely a manual process. We introduce <b>The UnNaturalist
+      Dataset</b>, to our knowledge the first large-scale dataset for training and benchmarking detectors of
+      AI-generated and manipulated biodiversity observations. It comprises 508k real and 583k synthetic or
+      edited image files spanning 137k taxa, alongside 753k metadata verification records, and covers
+      full-image synthesis, biologically motivated image editing, and species, location, and time
+      counterfactuals. On unseen taxa, existing detectors reach at most 75.5% accuracy on full synthesis and
+      64.1% on targeted edits, averaged over six generators and five editors, whereas a classifier trained
+      on our data with frozen representations achieves 88.1% and 77.6%. Multimodal verification of images
+      and metadata achieves 92.5% AUC. Our analyses show that classifiers generalize well to unseen taxa but
+      less reliably to unseen generators, that transfer between synthesis and editing is asymmetric, and
+      that general-purpose and biological representations play complementary roles in authenticity detection
+      and species verification. These findings motivate detection algorithms that account for fine-grained
+      biological semantics, localized synthetic content, and ecological consistency.</p>
     </section>
   </div>
 </div>
@@ -300,7 +301,7 @@
       <h3>Observation-level verification</h3>
       <div class="legend">
         <span class="chip"><span class="dot gp"></span>Vision + metadata</span>
-        <span class="chip"><span class="dot meta"></span>Metadata only</span>
+        <span class="chip"><span class="dot meta"></span>Baselines</span>
       </div>
       <div class="tablewrap">
       <table class="lb">
@@ -336,16 +337,16 @@
       <div class="catch" id="catch"></div>
       <h3 class="slip-title">False records that slip through</h3>
       <div class="slip" id="slip"></div>
-      <p class="note">Unseen taxa. SigLIP2 + LBR for images, BioCLIP-2 with GT-Loc and Climplicit for records.</p>
+      <p class="note">Unseen taxa, mean over all generators and editors. SigLIP2 + LBR for images, BioCLIP-2 with GT-Loc and Climplicit for records.</p>
       <details class="more">
-        <summary>More figures from the paper</summary>
+        <summary>More figures</summary>
         <figure><img loading="lazy" src="assets/strata.png" width="1987" height="1488" alt="How sampling evens out taxonomic groups, regions, climate bands, seasons, years and species"><figcaption>Stratified sampling of the genuine photographs.</figcaption></figure>
-        <figure><img loading="lazy" src="assets/cosine.png" alt="Overlapping distributions of cosine similarity to the nearest genuine photograph for genuine and fake images"><figcaption>Similarity to the nearest genuine photograph barely separates fakes. Dashed lines mark the means.</figcaption></figure>
+        <figure><img loading="lazy" src="assets/cosine.png?v=2" alt="Overlapping distributions of cosine similarity to the nearest genuine photograph for genuine and fake images"><figcaption>Similarity to the nearest genuine photograph is not enough to separate fakes. Dashed lines mark the means.</figcaption></figure>
         <div class="cols">
-          <figure><img loading="lazy" src="assets/screening.png" alt="ROC curves and precision-recall curves at 1% prevalence for the three tiers"><figcaption>ROC and precision&ndash;recall by tier.</figcaption></figure>
-          <figure><img loading="lazy" src="assets/consequences.png" alt="Fraction of false places evading review by distance, and evasion by scenario"><figcaption>False records that pass review.</figcaption></figure>
+          <figure><img loading="lazy" src="assets/screening.png?v=2" alt="ROC curves and precision-recall curves at 1% prevalence for the three tiers"><figcaption>ROC and precision&ndash;recall by tier.</figcaption></figure>
+          <figure><img loading="lazy" src="assets/consequences.png?v=2" alt="Share of false places missed by distance, and of false records missed by scenario"><figcaption>False records that pass review.</figcaption></figure>
         </div>
-        <figure><img loading="lazy" src="assets/appx_umap.png" width="2025" height="2865" alt="UMAP of frozen DINOv3 and BioCLIP-2 embeddings colored by taxonomic group, source dataset and generator"><figcaption>UMAP of frozen embeddings.</figcaption></figure>
+        <figure><img loading="lazy" src="assets/appx_umap.png?v=2" width="2285" height="1377" alt="UMAP of frozen SigLIP2 and BioCLIP-2 embeddings colored by taxonomic group, data source, generator and editor"><figcaption>UMAP of frozen embeddings.</figcaption></figure>
       </details>
     </section>
   </div>
@@ -375,8 +376,8 @@
 </footer>
 
 </main>
-<script src="hero.js?v=6"></script>
+<script src="hero.js?v=7"></script>
 <script src="visuals_data.js?v=6"></script>
-<script src="visuals.js?v=7"></script>
+<script src="visuals.js?v=8"></script>
 </body>
 </html>

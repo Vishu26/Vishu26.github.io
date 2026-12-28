@@ -192,9 +192,10 @@
     });
     const models = [...read(zero, "old"), ...read(trained, "new").filter((m) => m.name !== "DDA")];
     const best = (side) => models.filter((m) => m.side === side).reduce((a, b) => (b.auc[11] > a.auc[11] ? b : a)).name;
+    const first = { old: best("old"), new: "SigLIP2-L/16 + LBR" };   // the strongest existing detector and the paper's classifier
     for (const side in picks) {
       models.filter((m) => m.side === side).forEach((m) => el("option", { value: m.name, textContent: m.name }, picks[side]));
-      picks[side].value = best(side);
+      picks[side].value = first[side];
       picks[side].addEventListener("change", draw);
     }
     const tip = el("div", { className: "tip", hidden: true }, box);
@@ -275,8 +276,8 @@
 
   /* ---------- caught or missed at a fixed false-alarm rate ---------- */
   (function () {
-    // recall and share of false records that pass, in %, at 0.1% and 1% false positives on unseen taxa
-    const CAUGHT = [["t1", "Full synthesis", 77.8, 93.2], ["t2", "Instruction edits", 40.0, 59.7], ["t3", "Metadata counterfactuals", 37.8, 58.6]];
+    // recall (T1, T2: mean over all generators or editors) and share of false records that pass, in %, at 0.1% and 1% false positives on unseen taxa
+    const CAUGHT = [["t1", "Full synthesis", 51.5, 68.0], ["t2", "Instruction edits", 24.7, 38.1], ["t3", "Metadata counterfactuals", 37.8, 58.6]];
     const PASS = [["Wrong date", 99.3, 95.4], ["Look-alike species", 91.7, 74.7], ["Wrong place", 64.3, 36.4], ["Claimed invasive species", 17.2, 3.6], ["Claimed endangered species", 10.3, 2.5]];
     const cards = CAUGHT.map(([tier, name]) => {
       const c = el("div", { className: tier }, $("catch")), b = el("b", {}, c);

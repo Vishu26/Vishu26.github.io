@@ -8,7 +8,7 @@
   const cap = document.getElementById("cmp-cap");
   const A = "assets/hero/";
   const PAIRS = [
-    { n: "species", tag: "species swap", cap: "Species swap \u2014 Little Bee-eaters become Blue-cheeked Bee-eaters (Qwen-Image-Edit)." },
+    { n: "species", tag: "species swap", cap: "Species swap \u2014 Little Bee-eaters become Blue-cheeked Bee-eaters (Qwen-Image-Edit Lightning)." },
     { n: "habitat", tag: "habitat swap", cap: "Habitat swap \u2014 a Mousehole Snake moved to a red sand desert." },
     { n: "weather", tag: "weather swap", cap: "Weather swap \u2014 fresh snow added around a Meadow Spittlebug." },
     { n: "trait", tag: "trait edit", cap: "Trait edit \u2014 the Red Roundhead\u2019s cap turned vivid purple." },
