@@ -22,8 +22,9 @@
 
   /* ---------- photo wall ---------- */
   (function () {
-    const KIND = { g: ["g", "Genuine photograph"], s: ["s", "Synthesized by SD3.5 Large"], f: ["s", "Synthesized by FLUX.3"], t: ["s", "Synthesized by TaxaAdapter"],
-      c: ["e", "Edited: species swapped"], h: ["e", "Edited: habitat swapped"], w: ["e", "Edited: weather swapped"], r: ["e", "Edited: trait changed"], i: ["e", "Edited: animal or plant added"] };
+    const KIND = { g: ["g", "Genuine photograph"], s: ["s", "Synthesized"], c: ["e", "Species swapped"], h: ["e", "Habitat swapped"], w: ["e", "Weather swapped"],
+      r: ["e", "Trait changed"], i: ["e", "Animal or plant added"] };
+    const MODEL = { s: "SD3.5 Large", f: "FLUX.3", t: "TaxaAdapter", o: "GPT-Image 2.6", n: "Nano Banana 3", l: "Qwen-Image-Edit Lightning", q: "Qwen-Image-Edit" };
     const wall = $("wall-grid"), button = $("wall-btn"), key = $("wall-key"), hint = key.textContent;
     const cells = el("div", { className: "cells" }, wall), tip = el("div", { className: "tip", hidden: true }, wall);
     const count = { g: 0, s: 0, e: 0 }, rows = WALL.kinds.length / WALL.cols;
@@ -32,6 +33,7 @@
       const c = el("i", { className: KIND[k][0] }, cells);
       c.style.setProperty("--d", Math.round(26 * Math.hypot((n % WALL.cols) - WALL.cols / 2, 2 * (Math.floor(n / WALL.cols) - rows / 2))) + "ms");
       c.dataset.k = k;
+      c.dataset.t = KIND[k][1] + (k === "g" ? "" : " by " + MODEL[WALL.by[n]]);
       count[KIND[k][0]]++;
     });
     let at = null;
@@ -40,9 +42,9 @@
       at = c; tip.hidden = !c;
       if (!c) return;
       c.classList.add("at");
-      tip.textContent = KIND[c.dataset.k][1];
-      const x = c.offsetLeft + c.offsetWidth / 2, half = tip.offsetWidth / 2 + 4;
-      tip.style.left = Math.max(half, Math.min(wall.offsetWidth - half, x)) + "px";
+      tip.textContent = c.dataset.t;                     // kept inside the part of the wall that is in view
+      const x = c.offsetLeft + c.offsetWidth / 2, half = tip.offsetWidth / 2 + 4, view = wall.parentNode;
+      tip.style.left = Math.max(view.scrollLeft + half, Math.min(view.scrollLeft + view.clientWidth - half, x)) + "px";
       tip.style.top = (c.offsetTop < 40 ? c.offsetTop + c.offsetHeight + 48 : c.offsetTop) + "px";
     }
     const cell = (e) => (e.target.parentNode === cells ? e.target : null);
